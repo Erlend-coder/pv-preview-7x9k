@@ -1,0 +1,549 @@
+{
+ "notebook": "FPV_GEE_timing_v3.ipynb (quarterly S2 + post-onset S1)",
+ "cadence": "quarter",
+ "settings": {
+  "first_fraction": 0.15,
+  "complete_fraction": 0.85,
+  "year_centre": 2021,
+  "cluster_m": 5,
+  "max_generators_per_plant": 200,
+  "min_generator_share_in_plant": 0.5,
+  "s1_vv_threshold_db": -16.0,
+  "s1_min_footprint_ha": 0.2,
+  "s1_bridged_quarters_total": 663,
+  "s2_vetoed_quarters_total": 32
+ },
+ "footprints": 1524,
+ "systems_in_earth_engine_export": 1524,
+ "tagged": {
+  "n": 492,
+  "mw": 9208.46115
+ },
+ "estimated": {
+  "n": 1032,
+  "mw_build_year": 2858.56892,
+  "mw_snapshot": 2750.87982
+ },
+ "total_mw": 12067.03007,
+ "total_snapshot_mw": 11959.34097,
+ "never_detected": {
+  "n": 22,
+  "mw_snapshot": 3.6
+ },
+ "complete_in_first_period": 72,
+ "periods": [
+  "2017Q1",
+  "2026Q4"
+ ],
+ "timeline": [
+  {
+   "period": "2017Q1",
+   "capacity_mw": 148.77,
+   "tagged_mw": 61.62,
+   "systems_complete": 72,
+   "systems_under_construction": 9
+  },
+  {
+   "period": "2017Q2",
+   "capacity_mw": 226.72,
+   "tagged_mw": 109.13,
+   "systems_complete": 97,
+   "systems_under_construction": 18
+  },
+  {
+   "period": "2017Q3",
+   "capacity_mw": 282.73,
+   "tagged_mw": 130.25,
+   "systems_complete": 124,
+   "systems_under_construction": 15
+  },
+  {
+   "period": "2017Q4",
+   "capacity_mw": 549.76,
+   "tagged_mw": 311.87,
+   "systems_complete": 171,
+   "systems_under_construction": 23
+  },
+  {
+   "period": "2018Q1",
+   "capacity_mw": 643.24,
+   "tagged_mw": 368.05,
+   "systems_complete": 195,
+   "systems_under_construction": 29
+  },
+  {
+   "period": "2018Q2",
+   "capacity_mw": 1206.34,
+   "tagged_mw": 902.8,
+   "systems_complete": 219,
+   "systems_under_construction": 35
+  },
+  {
+   "period": "2018Q3",
+   "capacity_mw": 1327.92,
+   "tagged_mw": 1008.96,
+   "systems_complete": 242,
+   "systems_under_construction": 23
+  },
+  {
+   "period": "2018Q4",
+   "capacity_mw": 1479.78,
+   "tagged_mw": 1120.51,
+   "systems_complete": 285,
+   "systems_under_construction": 30
+  },
+  {
+   "period": "2019Q1",
+   "capacity_mw": 1633.79,
+   "tagged_mw": 1245.84,
+   "systems_complete": 310,
+   "systems_under_construction": 33
+  },
+  {
+   "period": "2019Q2",
+   "capacity_mw": 1747.31,
+   "tagged_mw": 1323.11,
+   "systems_complete": 345,
+   "systems_under_construction": 24
+  },
+  {
+   "period": "2019Q3",
+   "capacity_mw": 1814.11,
+   "tagged_mw": 1369.54,
+   "systems_complete": 364,
+   "systems_under_construction": 25
+  },
+  {
+   "period": "2019Q4",
+   "capacity_mw": 1901.95,
+   "tagged_mw": 1434.54,
+   "systems_complete": 389,
+   "systems_under_construction": 35
+  },
+  {
+   "period": "2020Q1",
+   "capacity_mw": 2179.27,
+   "tagged_mw": 1662.13,
+   "systems_complete": 429,
+   "systems_under_construction": 32
+  },
+  {
+   "period": "2020Q2",
+   "capacity_mw": 2312.93,
+   "tagged_mw": 1764.98,
+   "systems_complete": 450,
+   "systems_under_construction": 37
+  },
+  {
+   "period": "2020Q3",
+   "capacity_mw": 2502.69,
+   "tagged_mw": 1919.26,
+   "systems_complete": 484,
+   "systems_under_construction": 30
+  },
+  {
+   "period": "2020Q4",
+   "capacity_mw": 2659.31,
+   "tagged_mw": 2033.63,
+   "systems_complete": 517,
+   "systems_under_construction": 27
+  },
+  {
+   "period": "2021Q1",
+   "capacity_mw": 2928.46,
+   "tagged_mw": 2235.62,
+   "systems_complete": 558,
+   "systems_under_construction": 30
+  },
+  {
+   "period": "2021Q2",
+   "capacity_mw": 3349.53,
+   "tagged_mw": 2580.6,
+   "systems_complete": 601,
+   "systems_under_construction": 40
+  },
+  {
+   "period": "2021Q3",
+   "capacity_mw": 3606.3,
+   "tagged_mw": 2782.43,
+   "systems_complete": 638,
+   "systems_under_construction": 46
+  },
+  {
+   "period": "2021Q4",
+   "capacity_mw": 3948.04,
+   "tagged_mw": 3051.86,
+   "systems_complete": 679,
+   "systems_under_construction": 48
+  },
+  {
+   "period": "2022Q1",
+   "capacity_mw": 4256.43,
+   "tagged_mw": 3310.98,
+   "systems_complete": 725,
+   "systems_under_construction": 43
+  },
+  {
+   "period": "2022Q2",
+   "capacity_mw": 4461.06,
+   "tagged_mw": 3430.76,
+   "systems_complete": 759,
+   "systems_under_construction": 53
+  },
+  {
+   "period": "2022Q3",
+   "capacity_mw": 4950.73,
+   "tagged_mw": 3843.46,
+   "systems_complete": 812,
+   "systems_under_construction": 36
+  },
+  {
+   "period": "2022Q4",
+   "capacity_mw": 5421.75,
+   "tagged_mw": 4150.81,
+   "systems_complete": 854,
+   "systems_under_construction": 48
+  },
+  {
+   "period": "2023Q1",
+   "capacity_mw": 5815.68,
+   "tagged_mw": 4432.59,
+   "systems_complete": 909,
+   "systems_under_construction": 41
+  },
+  {
+   "period": "2023Q2",
+   "capacity_mw": 6223.29,
+   "tagged_mw": 4753.45,
+   "systems_complete": 959,
+   "systems_under_construction": 35
+  },
+  {
+   "period": "2023Q3",
+   "capacity_mw": 6735.25,
+   "tagged_mw": 5190.6,
+   "systems_complete": 1000,
+   "systems_under_construction": 48
+  },
+  {
+   "period": "2023Q4",
+   "capacity_mw": 7389.67,
+   "tagged_mw": 5788.79,
+   "systems_complete": 1040,
+   "systems_under_construction": 40
+  },
+  {
+   "period": "2024Q1",
+   "capacity_mw": 7896.49,
+   "tagged_mw": 6248.93,
+   "systems_complete": 1083,
+   "systems_under_construction": 36
+  },
+  {
+   "period": "2024Q2",
+   "capacity_mw": 8334.38,
+   "tagged_mw": 6573.43,
+   "systems_complete": 1127,
+   "systems_under_construction": 48
+  },
+  {
+   "period": "2024Q3",
+   "capacity_mw": 8765.69,
+   "tagged_mw": 6873.44,
+   "systems_complete": 1177,
+   "systems_under_construction": 29
+  },
+  {
+   "period": "2024Q4",
+   "capacity_mw": 9149.51,
+   "tagged_mw": 7090.45,
+   "systems_complete": 1226,
+   "systems_under_construction": 30
+  },
+  {
+   "period": "2025Q1",
+   "capacity_mw": 9304.93,
+   "tagged_mw": 7180.11,
+   "systems_complete": 1267,
+   "systems_under_construction": 29
+  },
+  {
+   "period": "2025Q2",
+   "capacity_mw": 9673.13,
+   "tagged_mw": 7334.29,
+   "systems_complete": 1325,
+   "systems_under_construction": 29
+  },
+  {
+   "period": "2025Q3",
+   "capacity_mw": 9873.63,
+   "tagged_mw": 7433.29,
+   "systems_complete": 1363,
+   "systems_under_construction": 22
+  },
+  {
+   "period": "2025Q4",
+   "capacity_mw": 10315.8,
+   "tagged_mw": 7728.21,
+   "systems_complete": 1406,
+   "systems_under_construction": 28
+  },
+  {
+   "period": "2026Q1",
+   "capacity_mw": 10688.69,
+   "tagged_mw": 8043.22,
+   "systems_complete": 1435,
+   "systems_under_construction": 24
+  },
+  {
+   "period": "2026Q2",
+   "capacity_mw": 11068.63,
+   "tagged_mw": 8306.7,
+   "systems_complete": 1465,
+   "systems_under_construction": 16
+  },
+  {
+   "period": "2026Q3",
+   "capacity_mw": 11638.7,
+   "tagged_mw": 8823.89,
+   "systems_complete": 1487,
+   "systems_under_construction": 9
+  },
+  {
+   "period": "2026Q4",
+   "capacity_mw": 12063.33,
+   "tagged_mw": 9207.48,
+   "systems_complete": 1502,
+   "systems_under_construction": 0
+  }
+ ],
+ "annual": [
+  {
+   "year": 2017,
+   "inventory_mw": 596.5,
+   "seris_mw": 792.0
+  },
+  {
+   "year": 2018,
+   "inventory_mw": 1556.785,
+   "seris_mw": 1610.0
+  },
+  {
+   "year": 2019,
+   "inventory_mw": 2040.61,
+   "seris_mw": 2236.0
+  },
+  {
+   "year": 2020,
+   "inventory_mw": 2793.885,
+   "seris_mw": 3159.0
+  },
+  {
+   "year": 2021,
+   "inventory_mw": 4102.235,
+   "seris_mw": 4198.0
+  },
+  {
+   "year": 2022,
+   "inventory_mw": 5618.715,
+   "seris_mw": 5756.0
+  },
+  {
+   "year": 2023,
+   "inventory_mw": 7643.08,
+   "seris_mw": 7651.0
+  },
+  {
+   "year": 2024,
+   "inventory_mw": 9227.22,
+   "seris_mw": 9688.0
+  }
+ ],
+ "model_build_year": {
+  "_global": {
+   "mw_ha_at_10ha": 1.18,
+   "built": 2021,
+   "per_decade_of_area": 0.04,
+   "per_build_year": 0.054
+  },
+  "Asia": {
+   "mw_ha_at_10ha": 1.13,
+   "built": 2021,
+   "per_decade_of_area": 0.034,
+   "per_build_year": 0.039
+  },
+  "Europe": {
+   "mw_ha_at_10ha": 1.41,
+   "built": 2021,
+   "per_decade_of_area": 0.121,
+   "per_build_year": 0.075
+  }
+ },
+ "held_out": [
+  {
+   "group": "all systems",
+   "n": 480,
+   "without_build_year": 0.999,
+   "with_build_year": 1.0
+  },
+  {
+   "group": "Asia",
+   "n": 253,
+   "without_build_year": 1.0,
+   "with_build_year": 1.001
+  },
+  {
+   "group": "Europe",
+   "n": 135,
+   "without_build_year": 0.999,
+   "with_build_year": 0.999
+  },
+  {
+   "group": "Middle East",
+   "n": 18,
+   "without_build_year": 0.998,
+   "with_build_year": 0.997
+  },
+  {
+   "group": "North America",
+   "n": 37,
+   "without_build_year": 1.0,
+   "with_build_year": 0.999
+  },
+  {
+   "group": "South America",
+   "n": 21,
+   "without_build_year": 0.998,
+   "with_build_year": 0.996
+  },
+  {
+   "group": "2020-2022",
+   "n": 133,
+   "without_build_year": 1.036,
+   "with_build_year": 0.99
+  },
+  {
+   "group": "2023 and later",
+   "n": 179,
+   "without_build_year": 0.937,
+   "with_build_year": 0.996
+  },
+  {
+   "group": "built by 2019",
+   "n": 168,
+   "without_build_year": 1.204,
+   "with_build_year": 1.036
+  }
+ ],
+ "density_by_build_year": [
+  {
+   "cohort": "by 2017 or earlier",
+   "year": 2017,
+   "all_mw_ha": 0.94,
+   "n": 64,
+   "asia_mw_ha": 0.94,
+   "n_asia": 43,
+   "europe_mw_ha": 0.92,
+   "n_europe": 18
+  },
+  {
+   "cohort": "2018",
+   "year": 2018,
+   "all_mw_ha": 1.05,
+   "n": 52,
+   "asia_mw_ha": 1.05,
+   "n_asia": 45,
+   "europe_mw_ha": 0.87,
+   "n_europe": 3
+  },
+  {
+   "cohort": "2019",
+   "year": 2019,
+   "all_mw_ha": 1.09,
+   "n": 52,
+   "asia_mw_ha": 1.11,
+   "n_asia": 34,
+   "europe_mw_ha": 1.19,
+   "n_europe": 10
+  },
+  {
+   "cohort": "2020",
+   "year": 2020,
+   "all_mw_ha": 1.12,
+   "n": 46,
+   "asia_mw_ha": 1.18,
+   "n_asia": 25,
+   "europe_mw_ha": 1.27,
+   "n_europe": 14
+  },
+  {
+   "cohort": "2021",
+   "year": 2021,
+   "all_mw_ha": 1.2,
+   "n": 43,
+   "asia_mw_ha": 1.2,
+   "n_asia": 19,
+   "europe_mw_ha": 1.5,
+   "n_europe": 13
+  },
+  {
+   "cohort": "2022",
+   "year": 2022,
+   "all_mw_ha": 1.18,
+   "n": 44,
+   "asia_mw_ha": 1.17,
+   "n_asia": 20,
+   "europe_mw_ha": 1.36,
+   "n_europe": 15
+  },
+  {
+   "cohort": "2023",
+   "year": 2023,
+   "all_mw_ha": 1.38,
+   "n": 43,
+   "asia_mw_ha": 1.38,
+   "n_asia": 16,
+   "europe_mw_ha": 1.53,
+   "n_europe": 14
+  },
+  {
+   "cohort": "2024",
+   "year": 2024,
+   "all_mw_ha": 1.4,
+   "n": 49,
+   "asia_mw_ha": 1.34,
+   "n_asia": 19,
+   "europe_mw_ha": 1.58,
+   "n_europe": 19
+  },
+  {
+   "cohort": "2025",
+   "year": 2025,
+   "all_mw_ha": 1.38,
+   "n": 46,
+   "asia_mw_ha": 1.28,
+   "n_asia": 14,
+   "europe_mw_ha": 1.61,
+   "n_europe": 18
+  },
+  {
+   "cohort": "2026",
+   "year": 2026,
+   "all_mw_ha": 1.47,
+   "n": 41,
+   "asia_mw_ha": 1.36,
+   "n_asia": 18,
+   "europe_mw_ha": 1.85,
+   "n_europe": 11
+  }
+ ],
+ "interval90_mw": [
+  12062.3,
+  12188.0
+ ],
+ "dating_check_default": {
+  "n_val": 66,
+  "median_err_yr": 0.0,
+  "within_1yr": 0.955
+ }
+}

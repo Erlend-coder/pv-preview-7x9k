@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floating PV Atlas — global inventory of floating solar systems</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An open global map and database of floating photovoltaic (FPV) systems: locations, capacities, host water bodies and satellite-derived build timelines.">
+<!-- Pre-publication: keeps search engines away. Remove this line when the database goes public. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f6f7f9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ccircle cx='16' cy='13' r='5' fill='%23f59e0b'/%3E%3Cpath d='M5 21c3-3 6 3 9 0s6 3 9 0 4 1 4 1' stroke='%2338bdf8' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Floating PV Atlas">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#121a28"/><circle cx="16" cy="13" r="5" fill="#ff8a3d"/><path d="M5 21c3-3 6 3 9 0s6 3 9 0 4 1 4 1" stroke="#38bdf8" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+    <span data-cfg="siteName">Floating PV Atlas</span>
+  </a>
+  <nav class="links" aria-label="Sections">
+    <a href="#explore">Map</a>
+    <a href="#growth-section">Growth</a>
+    <a href="#insights">Distribution</a>
+    <a href="#satellite">Satellites</a>
+    <a href="#water">Water</a>
+    <a href="#method">Method</a>
+    <div class="seg seg-sm theme-seg" role="group" aria-label="Color theme" id="themeSeg">
+      <button type="button" data-theme="light" class="on" title="Light theme">Light</button><button type="button" data-theme="dark" title="Dark theme">Dark</button>
+    </div>
+    <a class="btn btn-small" href="#download">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <div class="hero-copy">
+        <h1>Global Floating PV Atlas</h1>
+        <p class="lede">An open global inventory of floating photovoltaic systems.<br>Locations, capacities, host water bodies, and satellite-derived build timelines.</p>
+      </div>
+      <div class="hero-cta">
+        <a class="btn" href="#download">Download data</a>
+      </div>
+    </div>
+    <dl class="kpis" id="kpis"></dl>
+  </div>
+</section>
+
+<section id="explore" class="explorer-wrap">
+  <div class="explorer" id="explorer">
+    <div class="exp-bar" aria-label="Map filters and controls">
+      <div class="search exp-search">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 015.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1110.5 3zm0 2a5.5 5.5 0 100 11 5.5 5.5 0 000-11z" fill="currentColor"/></svg>
+        <input id="q" type="search" placeholder="Search plant, country…" autocomplete="off" aria-label="Search systems">
+      </div>
+      <select id="country" class="exp-select" aria-label="Filter by country"></select>
+      <div class="exp-select-wrap">
+        <span class="exp-lbl">Colour</span>
+        <select id="colorBy" class="exp-select" aria-label="Colour systems by">
+          <option value="capacity" selected>Capacity (MW)</option>
+          <option value="density">Power density (MW/ha)</option>
+          <option value="year">Build year</option>
+          <option value="duration">Build duration</option>
+          <option value="coverage">Water coverage</option>
+          <option value="class">Host water</option>
+          <option value="source">Capacity source</option>
+          <option value="uniform">Uniform</option>
+        </select>
+      </div>
+      <button class="btn-icon" id="filterToggle" type="button" aria-expanded="false" aria-controls="ctxBar" title="Show or hide filters">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" fill="none"/></svg>
+        <span>Filters</span><i class="flt-dot" id="filterDot" hidden></i>
+      </button>
+      <button class="link-btn exp-reset" id="resetBtn" type="button" hidden>Reset</button>
+      <span class="exp-spacer"></span>
+      <button class="btn-icon" id="csvBtn" type="button" title="Export filtered systems as CSV">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        <span>Export CSV</span>
+      </button>
+      <button class="btn-icon" id="panelToggle" type="button" aria-expanded="true" aria-controls="panel" title="Toggle system list">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>List</span>
+      </button>
+    </div>
+
+    <div class="exp-ctx" id="ctxBar" hidden aria-label="Quick filter for active colour mode"></div>
+
+    <div class="exp-body">
+      <aside class="panel open" id="panel" aria-label="System list">
+        <div class="mini-stats" id="miniStats"></div>
+        <div class="list-head">
+          <span id="listCount"></span>
+          <div class="list-sort">
+            <select id="sortBy" class="sort-select" aria-label="Sort list">
+              <option value="cap">Capacity</option>
+              <option value="area">Area</option>
+              <option value="den">Power density</option>
+              <option value="built">Build date</option>
+              <option value="cov">Coverage</option>
+              <option value="name">Name</option>
+            </select>
+            <button type="button" class="flip-btn flip-btn-sm" id="flipList" title="Reverse sort order" aria-label="Reverse list order">↓</button>
+          </div>
+        </div>
+        <ul class="list" id="list"></ul>
+      </aside>
+
+      <div class="map-stage">
+        <div id="mapEl" class="map" tabindex="0" aria-label="Interactive map of floating PV systems">
+          <canvas id="mapCanvas"></canvas>
+          <div class="map-tip" id="mapTip" hidden></div>
+          <div class="map-hint" id="mapHint" hidden>Click the map, then scroll to zoom</div>
+          <div class="map-banner" id="mapBanner" hidden></div>
+        </div>
+
+        <div class="map-legend" id="legend" hidden></div>
+
+        <div class="map-top-ctl">
+          <div class="seg" role="group" aria-label="Basemap" id="baseSeg">
+            <button type="button" data-base="light" class="on">Light</button>
+            <button type="button" data-base="sat">Satellite</button>
+            <button type="button" data-base="dark">Dark</button>
+          </div>
+        </div>
+
+        <div class="map-ctl">
+          <div class="zoom">
+            <button type="button" id="zin" aria-label="Zoom in">+</button>
+            <button type="button" id="zout" aria-label="Zoom out">−</button>
+            <button type="button" id="zhome" aria-label="Reset view" title="Reset view">
+              <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <aside class="detail" id="detail" hidden aria-live="polite"></aside>
+        <div class="attrib" id="attrib"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="growth-section" class="block">
+  <div class="section-head">
+    <h2>Capacity growth and build timelines</h2>
+  </div>
+
+  <article class="card growth-card" id="timelineCard">
+    <div class="card-head">
+      <h3 id="timelineTitle">Cumulative global capacity</h3>
+      <div class="seg seg-sm seg-slide" role="group" aria-label="Timeline scope" id="tlScopeSeg">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button type="button" data-v="global" class="on">Global</button><button type="button" data-v="national">National</button>
+      </div>
+    </div>
+    <div class="tl-sub-row">
+      <p class="cap" id="timelineNote"></p>
+      <select class="exp-select exp-select-sm is-hidden" id="countryTimelineSel" aria-label="Country"></select>
+    </div>
+    <div class="chart-wrap">
+      <div id="timeline"></div>
+      <div class="chart-tip" id="timelineTip" hidden></div>
+    </div>
+  </article>
+
+  <div class="grid-2">
+    <article class="card">
+      <div class="card-head">
+        <h3>Annual additions by region</h3>
+        <div class="seg seg-sm" role="group" aria-label="Installations metric" id="byMetricSeg">
+          <button type="button" data-v="mw" class="on">MW</button><button type="button" data-v="n">Systems</button>
+        </div>
+      </div>
+      <p class="cap" id="buildYearNote"></p>
+      <div id="chartBuildYear"></div>
+    </article>
+    <article class="card">
+      <h3>Power density over time</h3>
+      <p class="cap">Median power density (MW/ha) by build year.</p>
+      <div id="chartDensityYear"></div>
+    </article>
+  </div>
+</section>
+
+<section id="insights" class="block">
+  <div class="section-head">
+    <h2>Distribution and system scale<span class="info-wrap" tabindex="0" aria-label="Recorded and estimated capacity"><span class="kpi-hint" aria-hidden="true">i</span><span class="info-tip"><b>Recorded</b> capacity comes from OpenStreetMap nameplate data.<br><b>Estimated</b> capacity (≈) is modelled from array area.</span></span></h2>
+  </div>
+
+  <div class="grid-2">
+    <article class="card">
+      <div class="card-head">
+        <h3>Systems by country</h3>
+        <button type="button" class="flip-btn" id="flipSystems" title="Reverse order" aria-label="Reverse country order">↓</button>
+      </div>
+      <p class="cap" id="sysCountryNote">All countries by number of mapped systems.</p>
+      <div id="chartSystems" class="bars bars-scroll"></div>
+    </article>
+    <article class="card">
+      <div class="card-head">
+        <div class="cap-title-switch">
+          <h3>Capacity by</h3>
+          <div class="seg seg-sm seg-slide" role="group" aria-label="Capacity grouping" id="capScopeSeg">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" data-v="country" class="on">Country</button><button type="button" data-v="region">Region</button>
+          </div>
+        </div>
+        <div class="card-ctl">
+          <div class="seg seg-sm" role="group" aria-label="Capacity source" id="capSeg">
+            <button type="button" data-v="total" class="on">Total</button><button type="button" data-v="tagged">Recorded</button><button type="button" data-v="estimated">Estimated</button>
+          </div>
+          <button type="button" class="flip-btn" id="flipCap" title="Reverse order" aria-label="Reverse capacity order">↓</button>
+        </div>
+      </div>
+      <p class="cap" id="capNote"></p>
+      <div class="cap-slide-viewport">
+        <div id="chartCap" class="bars bars-scroll"></div>
+      </div>
+    </article>
+  </div>
+
+  <article class="card growth-card">
+    <div class="card-head">
+      <h3>System size &amp; capacity distribution</h3>
+      <div class="seg seg-sm" role="group" aria-label="Capacity chart mode" id="capDistSeg">
+        <button type="button" data-v="mw" class="on">Capacity</button><button type="button" data-v="count">Systems</button><button type="button" data-v="pct">Share (%)</button>
+      </div>
+    </div>
+    <p class="cap" id="capDistNote"></p>
+    <div id="capDistChart"></div>
+  </article>
+
+  <article class="card growth-card" id="dcAcCard">
+    <div class="card-head">
+      <h3>DC-equivalent capacity</h3>
+      <div class="card-ctl"><span class="ctl-lbl">DC/AC ratio</span><div class="seg seg-sm" role="group" aria-label="DC/AC inverter loading ratio" id="dcAcIlrSeg">
+        <button type="button" data-v="1.15">1.15×</button><button type="button" data-v="1.20">1.20×</button><button type="button" data-v="1.25" class="on">1.25×</button><button type="button" data-v="1.30">1.30×</button>
+      </div></div>
+    </div>
+    <p class="cap" id="dcAcNote"></p>
+    <div id="dcAcChart"></div>
+  </article>
+</section>
+
+<section id="satellite" class="block">
+  <div class="section-head">
+    <h2>Satellite monitoring</h2>
+  </div>
+
+  <div class="story-grid" id="tsPresets"></div>
+
+  <article class="card ts-inspector" id="tsInspectorCard">
+    <div class="ts-insp-head">
+      <div class="ts-insp-title-wrap">
+        <h3 id="tsInspTitle">Satellite record</h3>
+        <p class="cap" id="tsInspSub"></p>
+      </div>
+      <div class="ts-insp-bar">
+        <div class="ts-insp-select-wrap">
+          <span class="ts-cat-lbl" id="tsCatLabel">Category</span>
+          <button type="button" class="ts-nav-btn" id="tsSysPrev" title="Previous system" aria-label="Previous system">‹</button>
+          <select id="tsSystemSelect" aria-label="Select a system to inspect"></select>
+          <button type="button" class="ts-nav-btn" id="tsSysNext" title="Next system" aria-label="Next system">›</button>
+        </div>
+        <div class="ts-insp-actions">
+          <button type="button" class="btn btn-small btn-ghost" id="tsOpenMain">Show on map</button>
+          <div class="ts-cop-group" title="Click any quarter on the chart or use arrows, then open Sentinel-2 imagery in Copernicus Browser">
+            <button type="button" class="ts-step-btn" id="tsQPrev" aria-label="Previous quarter">‹</button>
+            <a class="ts-cop-link" id="tsCopernicus" target="_blank" rel="noopener" href="https://browser.dataspace.copernicus.eu/">Copernicus S2 · — ↗</a>
+            <button type="button" class="ts-step-btn" id="tsQNext" aria-label="Next quarter">›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="tsChart"></div>
+    <div class="ts-meta" id="tsMeta"></div>
+  </article>
+
+  <article class="card">
+    <div class="card-head"><h3>Construction duration</h3></div>
+    <p class="cap" id="buildDurNote"></p>
+    <div id="chartBuildDur"></div>
+  </article>
+</section>
+
+<section id="water" class="block">
+  <div class="section-head">
+    <h2>Host water bodies and surface coverage</h2>
+  </div>
+
+  <div class="grid-3">
+    <article class="card">
+      <h3>Host water bodies</h3>
+      <p class="cap" id="donutNote">Systems by OpenStreetMap / Overture water type.</p>
+      <div id="donut" class="donut-wrap"></div>
+    </article>
+    <article class="card">
+      <div class="card-head">
+        <div class="cap-title-switch">
+          <h3>Distribution by</h3>
+          <div class="seg seg-sm seg-slide" role="group" aria-label="Water distribution metric" id="histScopeSeg">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" data-v="cov" class="on">Coverage</button><button type="button" data-v="size">Water size</button>
+          </div>
+        </div>
+      </div>
+      <p class="cap" id="histNote"></p>
+      <div id="hist"></div>
+    </article>
+  </div>
+
+  <div class="grid-2">
+    <article class="card">
+      <h3>Water body size vs. surface coverage</h3>
+      <p class="cap">Host lake or reservoir area against share covered by FPV.</p>
+      <div id="scatter"></div>
+    </article>
+    <article class="card">
+      <div class="card-head">
+        <h3>Water coverage by country</h3>
+        <button type="button" class="flip-btn" id="flipCov" title="Reverse order" aria-label="Reverse coverage order">↓</button>
+      </div>
+      <p class="cap">Mean (bar) and median (marker) surface coverage for countries with ≥15 host water bodies.</p>
+      <div id="covCountry" class="covrows bars-scroll"></div>
+    </article>
+  </div>
+
+  <article class="card" id="plot-quadrant">
+    <div class="card-head">
+      <h3>Market growth and water coverage</h3>
+    </div>
+    <p class="cap" id="quadNote"></p>
+    <div id="chartMomentumQuad"></div>
+    <div class="quad-x-axis">
+      <span>Share of capacity added since</span>
+      <select class="quad-yr-select" id="quadYearSel" aria-label="Reference year">
+        <option value="2018">2018</option>
+        <option value="2019">2019</option>
+        <option value="2020">2020</option>
+        <option value="2021">2021</option>
+        <option value="2022">2022</option>
+        <option value="2023" selected>2023</option>
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+        <option value="2026">2026</option>
+      </select>
+    </div>
+  </article>
+</section>
+
+<section id="method" class="block">
+  <div class="section-head">
+    <h2>How the inventory is compiled</h2>
+  </div>
+  <ol class="steps">
+    <li><span class="num">1</span><h3>Curate &amp; verify</h3><p>Existing national and global PV inventories are screened system by system against imagery to include only confirmed floating arrays.</p></li>
+    <li><span class="num">2</span><h3>Track new builds</h3><p>Industry reports, developer disclosures, and operator records keep the largest and newest installations up to date.</p></li>
+    <li><span class="num">3</span><h3>Global satellite scan</h3><p>Sentinel-2 optical imagery (10&nbsp;m, 2017 onward) is scanned across global surface water in Google Earth Engine and manually verified.</p></li>
+    <li><span class="num">4</span><h3>Timing &amp; capacity</h3><p>Quarterly optical and radar time series establish build dates. Missing capacities are modelled from array area and regional power density, and each plant is matched to its host water body.</p></li>
+  </ol>
+
+  <div class="method-details">
+    <details class="card accordion">
+      <summary><span>Key definitions</span></summary>
+      <div class="accordion-body">
+        <ul class="tick">
+          <li><b>Water coverage</b> — combined floating array area divided by host water-body area (merged where reservoirs span multiple polygons). Sea sites show distance to shore instead.</li>
+          <li><b>Capacity</b> — recorded nameplate capacity where available (<span id="recordedN"></span> systems), or estimated from array area and comparable regional, size, and vintage power density (<span id="estimatedN2"></span> systems; 90% total interval <span id="intervalText"></span>).</li>
+          <li><b>Power density</b> — nameplate capacity per hectare of array footprint, averaging ~1 MW/ha and rising over time (<span id="densityText"></span>).</li>
+          <li><b>Build date</b> — <span id="builtText"></span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="card accordion">
+      <summary><span>Data sources &amp; open licence</span></summary>
+      <div class="accordion-body">
+        <ul class="tick">
+          <li>System geometries &amp; attributes: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). <span id="extractLine"></span></li>
+          <li>Host water bodies: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> water, aquaculture, wetland and ocean layers, supplemented by OpenStreetMap. Country borders: Natural Earth.</li>
+          <li>Satellite observations: Copernicus Sentinel-1 &amp; Sentinel-2 via Google Earth Engine.</li>
+          <li id="licenseLine"></li>
+        </ul>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section id="download" class="block download">
+  <div class="section-head">
+    <h2>Download data</h2>
+  </div>
+  <div class="dl-grid">
+    <a class="dl-card" href="downloads/fpv_systems.csv" download>
+      <span class="dl-ext">CSV</span><b>fpv_systems.csv</b><small>One row per system: location, area, capacity, build dates, coverage.</small>
+    </a>
+    <a class="dl-card" href="downloads/fpv_systems.geojson" download>
+      <span class="dl-ext">GeoJSON</span><b>fpv_systems.geojson</b><small>System polygons and attributes.</small>
+    </a>
+    <a class="dl-card" href="downloads/fpv_water_bodies.geojson" download>
+      <span class="dl-ext">GeoJSON</span><b>fpv_water_bodies.geojson</b><small>Matched host water-body polygons (14 MB).</small>
+    </a>
+    <a class="dl-card" href="downloads/fpv_capacity_timeline.csv" download>
+      <span class="dl-ext">CSV</span><b>fpv_capacity_timeline.csv</b><small>Quarterly installed capacity since 2017 Q1.</small>
+    </a>
+    <a class="dl-card" href="downloads/fpv_quarterly_timeseries.csv" download>
+      <span class="dl-ext">CSV</span><b>fpv_quarterly_timeseries.csv</b><small>Per-system quarterly optical &amp; radar time series (2017 Q1 – 2026 Q4).</small>
+    </a>
+    <a class="dl-card" href="downloads/statistics.json" download>
+      <span class="dl-ext">JSON</span><b>statistics.json</b><small>Summary statistics, water classes, coverage metrics and capacity timeline.</small>
+    </a>
+    <div class="dl-card cite span-all">
+      <div class="cite-top">
+        <span class="dl-ext">Cite</span>
+        <b>Suggested citation</b>
+      </div>
+      <small id="citeText"></small>
+      <button class="btn btn-small btn-ghost" id="copyCite" type="button">Copy citation</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div>
+    <b data-cfg="siteName">Floating PV Atlas</b>
+    <p id="footOrg"></p>
+  </div>
+  <div class="foot-right">
+    <p>Contact: <a id="contactLink" href="#"></a></p>
+    <p class="muted">Map data © OpenStreetMap contributors</p>
+  </div>
+</footer>
+
+<script src="assets/config.js"></script>
+<script src="data/systems.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

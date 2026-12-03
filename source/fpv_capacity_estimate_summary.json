@@ -1,0 +1,40 @@
+{
+ "generated_utc": "2026-12-02T14:19:58.523715+00:00",
+ "osm_base": "2026-12-02T00:00:00Z",
+ "n_systems": 1525,
+ "n_tagged": 492,
+ "n_estimated": 1032,
+ "tagged_mw": 9198.44615,
+ "estimated_mw": 2748.3896,
+ "total_mw": 11946.83575,
+ "note": "One snapshot, as if all systems were installed at the same time. Untagged systems: footprint area x density of tagged systems of the same region and size.",
+ "plausible_density_mw_ha": [
+  0.3,
+  3.0
+ ],
+ "model": {
+  "trend_mw_ha_at_10ha_and_per_decade": {
+   "_global": [
+    1.2421313350178211,
+    0.07309759202392065
+   ],
+   "Asia": [
+    1.157105053859755,
+    0.07686252988492745
+   ],
+   "Europe": [
+    1.5140419586782252,
+    0.15933711606077888
+   ]
+  },
+  "scale": {
+   "_global": 0.994573650074047,
+   "Africa": 1.3116726149091336,
+   "Asia": 0.9909335133449352,
+   "Europe": 1.008944568616376,
+   "Middle East": 1.0405667357362733,
+   "North America": 1.0200404365631008,
+   "South America": 1.120681600412702
+  }
+ }
+}

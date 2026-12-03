@@ -1,0 +1,38 @@
+V5 VALIDATION - 25 November 2026
+================================
+PASS: python tools/test_data.py
+  1,508 systems / 67 countries. Per-system id, area and water fields match the water matches;
+  original geometry and properties preserved in fpv_systems.geojson; every water id resolves to a
+  water polygon; every matched inland system has an outline set.
+  Capacity: every system is tagged or estimated, never both and never neither. Tagged values equal the
+  capacity table of the OSM script, estimated values equal the timing notebook (capacity with the
+  build year) and equal area x the model density; the build half-year equals the notebook's.
+  The tagged total equals the notebook's; the capacities of the systems with a build date add up to
+  the last period of the notebook's timeline; regional totals, the annual series (mean of H2 and the
+  next H1) and fpv_capacity_timeline.csv are consistent; 28 never-detected systems as in the notebook.
+  CSV area and capacity totals equal statistics.json. Rebuild is byte-identical.
+PASS: python tools/prepare_sources.py on the 25 Nov sources. Its cross-checks all held: printed totals
+  of the notebook against the per-system values of its figure, the timeline against the reported
+  total, the SERIS table against the timeline, the summary against the capacity table.
+  Not run: deliberate mismatch tests of those checks.
+PASS: node --check on every application, config and test script.
+PASS: node tools/test_app.js (offline simulated DOM)
+  Tagged/estimated headline and KPI, stacked capacity by country and its three views, half-year
+  timeline, area vs capacity, capacity by region, growth against SERIS, coverage histogram and
+  scatter (1,385 water bodies), donut, country/class/capacity-source/empty filters, colour modes and
+  legends, merged water outlines, shared-water coverage, filtered CSV, help-improve lists, details of
+  tagged, estimated, never-detected and floaters systems, ocean and offshore details, basemap switching.
+PASS: all local links in index.html and both lazy scripts resolve.
+PASS: real browser (ZCode in-app browser, 1440 x 900)
+  Hero and KPIs (1,508 / 67 / 9,507 ha / 11.61 GW), explorer with the capacity filter and legend,
+  open markers for estimated systems, side-panel statistics, details of an estimated system with its
+  estimate and build half-year and the host-water outline, timeline, growth chart, area vs capacity
+  with its axes, capacity by region. Three rendering faults found this way were fixed (side-panel
+  statistics did not fit, axis labels of the area-vs-capacity chart were misplaced, estimated part of
+  stacked bars was grey).
+  Esri basemap tiles loaded.
+
+Not covered: basemaps other than the default dark one in the browser, the mobile layout, the table
+and download links in the browser (checked offline only), fpv_water_map.html (matched to
+fpv_water_matches.geojson by the counts of its status line, not field by field), and the capacity
+figures of the manuscript (docx), which were not revised.

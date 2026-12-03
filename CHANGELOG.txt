@@ -1,0 +1,320 @@
+FLOATING PV ATLAS v11 - CHANGELOG
+Updated 2 December 2026
+==========================================================
+
+Dataset, capacity, timing & host-water update (built on v10 UI)
+  - Updated from refreshed fpv_timing_out_v3 (2 Dec 2026) and updated host-water matcher outputs
+    (fpv_water_matches.geojson & fpv_matched_water_bodies.geojson of 2 Dec 2026).
+  - Systems: 1,524 (v10: 1,524; way_1588074882 removed after review).
+  - Countries: 65 (v10: 66; Jordan removed after border-country reassignment):
+      * relation_20589017: Jordan -> Israel
+      * way_1284392098: Jordan -> Israel
+      * way_915205866 (Zonnepark Kloosterhaar): Germany -> Netherlands
+  - Capacity tagging updates: 4 existing systems newly tagged in OSM (Xinyi Huaibei 100.0 MW in
+    China, plus 3 systems in Israel: 11.0 MW, 10.7 MW, 8.0 MW), and 11 tagged capacities refined
+    (including Pei County Hongyue relation_20451608 updated 9.985 -> 20.0 MW, Duke Energy - Hines
+    Energy Complex way_1510460624 corrected 1.01 kWp -> 1,010 kWp, and way_1583890970 updated
+    157 kW -> 30 kW); way_1498160275 -> way_1588401066 (0.465 MW) and way_1499677006 ->
+    relation_22576819 (2.0 MW) replaced in OSM.
+  - Mapped FPV area: 9,765.8 ha (v10: 9,765.8 ha).
+  - Capacity: 12,067.0 MW (12.07 GW) total (v10: 12.10 GW):
+      * Recorded in OSM: 492 systems, 9,208.5 MW (76.3% of total; v10: 488 systems, 9,070.8 MW).
+      * Estimated from area: 1,032 systems, 2,858.6 MW (23.7%; v10: 1,036 systems, 3,029.7 MW).
+      * 90% CI for all 1,524 systems: 12.06–12.19 GW.
+  - Quarterly timing (2017 Q1 – 2026 Q4): all 1,524 systems fused directly from S2 + S1 exports;
+    1,502 dated systems (22 never detected); fixed right-boundary truncation in the top-4 median
+    reference area (for both S2 and S1) so newly built 2026 Q3–Q4 plants (e.g. Dingji Coal Mine
+    Phase 2, CR Power Zhoulai, Karangkates, Saemangeum, PLTS Tembesi) are not prematurely marked
+    complete; strictly monotonic timeline from 148.8 MW (2017 Q1) to 12,067.0 MW (2026 Q4,
+    +428.3 MW in Q4); OSM start_date check: n=66, median error 0.0 yr, 95.5% within 1 yr;
+    15 S1+S2 mid-timeline drops.
+  - Host water bodies: 1,522 of 1,524 matched (1,476 lakes/reservoirs, 15 rivers/canals, 2 other
+    water, 29 open water/sea, 2 unmatched — down from 12 in v10); 1,663 water polygons, 1,634
+    inland polygons, 1,493 inland outlines; 1,401 distinct lakes/reservoirs with mean coverage
+    33.0%, median 32.2%, max 100.0%.
+  - Capacity basis (DC vs. AC) model upgrade:
+      * Replaced the 4-feature log-linear prototype with the full Huber density model
+        (log10 area + build year + region-specific trends & area-weighted regional scaling)
+        trained on the 232 dated confirmed-DC plants (5-fold CV = 1.003, residual sigma = 0.129).
+      * Added an ILR-independent "DC-only area model" bar (keeping the 235 confirmed-DC plants
+        at 5,898.2 MW and inferring all other 1,289 systems from area, build year & region):
+        12.80 GW (90% CI 12.66–13.16 GW), alongside the Full DC-calibrated hybrid (12.58 GW at
+        1.25x ILR; 12.45–12.63 GW across 1.15x–1.30x).
+
+----------------------------------------------------------
+
+FLOATING PV ATLAS v10 - CHANGELOG
+Updated 30 November 2026
+==========================================================
+
+Colour ramp update (1 December 2026)
+  - Replaced the diverging RdYlBu ramp with a sequential plasma ramp (indigo -> magenta -> coral ->
+    amber) for capacity, density, coverage and build-year map colouring, map legends, the
+    coverage-vs-water-size scatter and the momentum quadrant chart.
+  - Theme-aware variants: light basemap/theme drops the palest yellow; dark & satellite drop the
+    near-black indigo. Build year now runs old (indigo) -> new (amber), no longer reversed.
+
+Timing refinement, validated operational monitoring & UX upgrade (built on v9 dataset)
+  - Timing accuracy & multi-stage classification (prepare_v6_timing.py):
+      * All 1,518 systems fused directly from refreshed Sentinel-2 + Sentinel-1 quarterly exports
+        (1,497 dated, 21 never detected mostly <=0.05 ha; OSM start_date check n=66, median 0.0 yr,
+        95.5% within 1 yr).
+      * Backward-persistence onset from completion eliminates isolated pre-build blips (99 fixed).
+      * Size-aware onset (15% -> 5% with 1 ha floor) and completion (85% -> 92% with 1 ha margin)
+        capture multi-MW ramp-up and final quarters on large utility-scale plants.
+      * Clean-water S1 fallback for large S2-undetected sites (Germany, Ghana), S1-plateau
+        completion confirmation, pre-2017 S1 confirmation, and median-active ref for tiny <0.25 ha
+        arrays cut noise-inflated >=6 Q continuous builds down to 11 systems.
+      * Dual-sensor S1-anchored multi-stage / expanded classification (28 systems, separated into
+        their own teal bar in Construction duration).
+      * Capacity: 12,056.0 MW (12.06 GW; 473 recorded 8,586.8 MW + 1,045 estimated 3,469.2 MW;
+        90% CI 12.04–12.32 GW).
+  - Validated damage & removal monitoring:
+      * Tuned multi-quarter dual-sensor detector (18 visually verified events: 10 damage, 6 removal,
+        2 relocation; 100% precision on 45-system audit).
+  - UX & layout improvements:
+      * Unified "Colour & filter" map selector (adding Build duration mode) with contextual inline
+        range/category pills and always-visible dismissible tags for any active filter.
+      * Combined Capacity by Country / Region card with smooth sideways slide toggle and locked height.
+      * Full-width System size & capacity distribution; Satellite monitoring moved before Host water;
+        instant hover + click-to-pin/copy tooltips across all SVG charts; clickable Construction
+        duration bars that filter and jump to the map; prev/next system buttons and single-line
+        title clamp in Satellite monitoring; y-axis unit labels above all charts; context-aware
+        search note for sparse operator/name metadata.
+
+----------------------------------------------------------
+
+FLOATING PV ATLAS v9 - CHANGELOG
+Updated 30 November 2026
+==========================================================
+
+Dataset, capacity & host-water update (built on the v7/v8 Light Editorial UI)
+  - Updated from refreshed fpv_timing_out_v3 (FPV_GEE_timing_v3.ipynb, 29–30 Nov 2026),
+    overpass_raw.json (OSM extract 2026-11-29), and host-water matcher outputs
+    (fpv_water_matches.geojson & fpv_matched_water_bodies.geojson of 30 Nov 2026).
+  - Systems: 1,518 (v8: 1,510; +22 added including Changbin Lunwei East No. 3 67.3 MW in Taiwan,
+    Drijvend zonnepark Skûlenboarch 46.0 MW in the Netherlands, 100 MW tagged way_1583675526 in
+    India replacing untagged relation_20701554, plus new systems in China, USA, Italy, Netherlands,
+    Japan, Thailand, France, Morocco, and Brazil; -14 removed/merged). Countries: 66.
+  - Capacity tagging updates: 16 existing systems newly tagged in OSM (including Saemangeum
+    Sunshine Sharing Project 73.2 MW and relation_21994511 35.5 MW in South Korea, Shengyuan
+    Energy Phase II 50.5 MW in China, Plaine de Nange 17.5 MW in France, Monroeville Municipal
+    6.0 MW in USA, Sunseap offshore 5.0 MW in Singapore), and 5 tagged capacities updated (Lazer
+    15.4 -> 20.0 MW, Perthes 74.3 -> 72.3 MW, Dissigno Healdsburg 3.0 -> 4.78 MW, Diyajanani
+    5.0 -> 6.5 MW, Merganser Pilot 0.50 -> 0.52 MW).
+  - Mapped FPV area: 9,755.8 ha (v8: 9,713.9 ha).
+  - Capacity: 12,042.4 MW (12.04 GW) total (v8: 11.90 GW):
+      * Recorded in OSM: 473 systems, 8,586.8 MW (71.3% of total; v8: 442 systems, 8,136.3 MW, 68.4%).
+      * Estimated from area: 1,045 systems, 3,455.6 MW (28.7%; v8: 1,068 systems, 3,764.7 MW, 31.6%).
+      * 90% CI for all 1,518 systems: 12.02–12.29 GW.
+  - Quarterly timing (2017 Q1 – 2026 Q4): all 1,518 systems fused directly from S2 + S1 exports;
+    1,497 dated systems (including clean-water S1-only fallback for large S2-undetected sites; 21
+    never detected, mostly <=0.05 ha); strictly monotonic timeline from 113.8 MW (2017 Q1) to
+    12,042.4 MW (2026 Q4); OSM start_date check: n=66, median error 0.0 yr, 95.5% within 1 yr.
+  - Operational monitoring: tuned multi-quarter dual-sensor damage/removal/step-down filter
+    (18 visually verified events, 100% precision on 45-system audit).
+  - Host water bodies: 1,516 of 1,518 matched (1,471 lakes/reservoirs, 15 rivers/canals, 2 other water,
+    28 open water/sea, 2 unmatched); 1,656 water polygons, 1,488 inland outlines; 1,396 distinct
+    lakes/reservoirs with mean coverage 33.1%, median 32.3%, max 100.0%.
+
+----------------------------------------------------------
+
+FLOATING PV ATLAS v8 - CHANGELOG
+Updated 28 November 2026
+==========================================================
+
+Dataset & host-water update (built on the v7 Light Editorial UI)
+  - Updated from fpv_timing_out_v3 (FPV_GEE_timing_v3.ipynb) and the refreshed host-water matcher
+    outputs (fpv_water_matches.geojson & fpv_matched_water_bodies.geojson of 28 Nov 2026).
+  - Systems: 1,510 (v7: 1,508; +7 added including Karangkates 100 MW in Indonesia, 4 in Norway,
+    1 in Spain, 1 in Hong Kong; -5 removed). Countries: 66 (Syria removed after border fix).
+  - Country assignment fixes from the updated water matcher:
+      * way_1455113076: Syria -> Israel
+      * way_1504976552: Jordan -> Israel
+      * way_1494581461 (Sunseap offshore floating solar farm): Malaysia -> Singapore
+      * way_1536443699: Netherlands -> Germany
+  - Mapped FPV area: 9,713.9 ha (v7: 9,507.3 ha).
+  - Capacity: 11,901.0 MW (11.90 GW) total (v7: 11.61 GW):
+      * Recorded in OSM: 442 systems, 8,136.3 MW (68.4% of total; v7: 399 systems, 6,371.6 MW).
+      * Estimated from area: 1,068 systems, 3,764.7 MW (31.6%; v7: 1,109 systems, 5,239.5 MW).
+      * Held-out CV (n=425): 1.002 with build year; 90% CI for the 1,503 timed systems: 11.79–12.09 GW.
+  - Quarterly timing (2017 Q1 – 2026 Q4): 1,483 dated systems (20 never detected by Sentinel-2,
+    7 newly added systems not yet in the GEE export); strictly monotonic timeline from 113.1 MW
+    (2017 Q1) to 11,791.4 MW (2026 Q4); OSM start_date check: n=60, median error 0.0 yr, 95.0% within 1 yr.
+  - Host water bodies: 1,508 of 1,510 matched (1,465 lakes/reservoirs, 15 rivers/canals, 2 other water,
+    26 open water/sea, 2 unmatched); 1,637 water polygons, 1,482 inland outlines; 1,385 distinct
+    lakes/reservoirs with mean coverage 33.2%, median 32.6%, max 100.0%.
+
+----------------------------------------------------------
+
+FLOATING PV ATLAS v7 - CHANGELOG
+Updated 27 November 2026
+==========================================================
+
+Cosmetic & UX redesign (underlying data unchanged from v6)
+  - Light Editorial visual theme: warm light canvas (#f6f7f9), white cards, subtle slate borders,
+    deep ocean blue (#1d6fa5), muted solar ochre (#c96a1b), sage teal (#0f766e), and Light Gray
+    basemap by default (with Satellite and Dark options).
+  - Compact top masthead and 4-card KPI strip so the interactive map starts immediately above the fold;
+    removed full-screen animated glow canvas and OSM-internal footnotes.
+  - Redesigned wide Map Explorer: docked single-row toolbar (search, country, colour, collapsible
+    Filters drawer, Export CSV, List toggle), Capacity (MW) default colouring with floating legend
+    pill, solid markers by default, explorer-wide scroll-to-zoom engagement, and a cleaner slide-over
+    system detail card with collapsible technical/OSM metadata.
+  - Streamlined page flow & straightforward headings (removed duplicate eyebrow titles, corner tags,
+    internal QA section, redundant second world map, Array area vs. capacity scatter, and separate
+    Browse table):
+      1. Map Explorer
+      2. Global capacity growth and build timelines (combined quarterly capacity + SERIS private
+         database overlay with instant hover tooltips; annual additions; power density; duration)
+      3. Geographical distribution and system scale (scrollable all-country Systems & Capacity charts
+         with sort-flip toggles, Capacity by region, Largest systems, System size distribution)
+      4. Host water bodies and surface coverage (all water charts grouped together, with scrollable
+         and flippable Water coverage by country)
+      5. Quarterly satellite monitoring (4 curated named examples with plain-English radar/optical labels)
+      6. Methodology (concise steps + Key definitions and Data sources & open licence accordions)
+      7. Data Download
+
+----------------------------------------------------------
+
+FLOATING PV ATLAS v6 - CHANGELOG
+Updated 26 November 2026
+==========================================================
+
+Quarterly Sentinel-2 + post-onset Sentinel-1 timing (2017 Q1 – 2026 Q4)
+  Replaces the v5 half-year Sentinel-2 series with 40 quarterly periods from FPV_GEE_timing_v2.ipynb,
+  using tools/prepare_v6_timing.py to resolve the three raw v2 timing regressions:
+    - Post-onset clean-water S1 bridging only (649 cloudy quarters bridged after S2 onset on sites with
+      calm pre-construction open water < 30%, preventing phantom pre-construction offshore starts).
+    - Isolated single-quarter S2 glint spikes contradicted by calm S1 (< 10%) vetoed (32 quarters).
+    - Strictly monotonic quarterly capacity timeline (running-maximum under-construction share;
+      113.8 MW in 2017 Q1 -> 11,541.3 MW in 2026 Q4; 1,487 of 1,507 systems dated; 20 never detected).
+    - OSM start_date validation: n=60, median error 0.0 yr, 95.0% within 1 year.
+
+New UI & data exports
+  - Dedicated Timeline section (#timeline-explorer) with interactive quarterly scrubber map (Play/Pause),
+    per-system Sentinel-2 + Sentinel-1 quarterly chart inspector (including Yamakura Dam and S1+S2
+    mid-drop presets), new installations by build year & region, power density by build year, and
+    construction duration distribution.
+  - Main map (#explore): Build year colour mode, Newest/Oldest list sorting, and an inline quarterly
+    satellite area spark-chart in the system detail drawer linking directly to the full S1+S2 inspector.
+  - Lazy-loaded data/timeseries.js (1.1 MB) and downloadable downloads/fpv_quarterly_timeseries.csv.
+
+----------------------------------------------------------
+
+FLOATING PV ATLAS v5 - CHANGELOG
+Updated 25 November 2026
+==========================================================
+
+Sources of this update
+  Systems and host water from the matcher run of 24 Nov 2026 (the data behind fpv_water_map.html).
+  Capacity, estimates, Sentinel-2 build dates and the timeline from FPV_GEE_timing_after running.ipynb
+  and the capacity table of the OSM script (OpenStreetMap extract of 25 Nov 2026).
+  The figures of the manuscript (docx of 17 Nov 2026) are no longer used on the site.
+
+Systems (1,706 -> 1,508)
+  Floaters are merged into their plant: where the generators of a plant are mapped as polygons, the
+  union of the floaters is the footprint of the system (44 plants, 873 floaters, 2,684 ha instead of
+  3,534 ha of plant outline), and the floaters are no longer systems of their own. Five plants mapped
+  per module keep their outline.
+    Footprints: generator polygon 799 | plant outline 665 | floaters 44
+    Countries 67 (v5 of 18 Nov: 66). Mapped FPV area 9,507.3 ha (10,309.5 ha).
+
+Capacity (new: estimates per system)
+  Tagged in OpenStreetMap      399 systems   6,371.6 MW   (18 Nov: 381 systems, 5,010.1 MW)
+  Estimated, no tag          1,109 systems   5,239.5 MW
+  Total                                    11,611.1 MW = 11.61 GW, 45% of it estimated
+  Estimate: footprint area x power density of the tagged systems of the same region and size, and of
+  the same build year where Sentinel-2 gave one (FPV_GEE_timing notebook). For 1,108 systems the
+  values are the notebook's (5,205.2 MW; 4,959.4 MW without the build year). One system that is in the
+  water matches but not in the notebook, relation_20499384, gets the density of its region and size
+  (34.3 MW). The notebook's 90% interval for its total of 11.58 GW is 11.45-11.91 GW.
+  Held-out check of the notebook: 383 tagged systems with a build date, estimated as if untagged,
+  come to 0.999 of their actual total (0.998 without the build year).
+  By region (tagged / estimated MW): Asia 5,523 / 4,524 | Middle East 145 / 401 | Europe 625 / 268 |
+  North America 31 / 37 | Africa 25 / 6 | South America 19 / 4 | Oceania 3 / 0.2.
+  Median power density of the tagged systems by build year: 0.94 MW/ha (built by 2017) to
+  1.54 MW/ha (2025); 1.39 MW/ha for the 17 systems of 2026.
+
+Build dates and timeline (new)
+  1,479 systems have a half-year in which Sentinel-2 first shows 85% of the array. 28 systems (14
+  tagged, 14 estimated) were never detected; one is outside the timing run.
+  Of 59 systems whose OSM start date could be checked, 97% get the same year within one year.
+  Installed capacity per half-year, each system counted from when it was built:
+    2017H1 175 MW ... 2020H2 2,602 ... 2023H2 7,113 ... 2025H2 10,022 ... 2026H2 11,547 MW
+  Annual (mean of H2 and the next H1) against SERIS:
+    2017 768 / 792 | 2018 1,520 / 1,609 | 2019 2,064 / 2,236 | 2020 2,888 / 3,159 |
+    2021 4,070 / 4,233 | 2022 5,538 / 5,773 | 2023 7,560 / 7,626 | 2024 9,163 / 9,576 MW (96%)
+
+Host water (new matcher run)
+  Host water found: 1,506 of 1,508.
+    Lake / reservoir 1,467   River / canal 15   Other water 2   Open water (sea) 22   Unmatched 2
+  Matching stages: 1 Overture water 1,295 | 2 aquaculture / salt pond 3 | 3 ocean 22 |
+  4 wetland 2 | 5 live OSM (Overpass) 184 | unmatched 2
+  Match methods: direct intersection 1,482, ocean intersection 22, 15 m buffer 2.
+  Water bodies: 1,627 polygons, merged into 1,399 distinct host waters.
+  Coverage (distinct lakes/reservoirs, each counted once): 1,385 water bodies, mean 33.3%,
+  median 32.7%, maximum 100.0%, none out of range (18 Nov: 1,416 water bodies, 34.0% / 33.9%).
+  Host-water outlines for 1,484 systems.
+
+Page changes
+  Headline: capacity tagged + estimated (11.61 GW) instead of the estimate of the manuscript.
+  Map: systems without a capacity tag are drawn open, with their estimate in the tooltip. New
+  "Colour by": Capacity (MW) and Capacity source. Filter "Capacity": all / tagged / estimated.
+  System details: capacity with the OSM tag as written, the estimate (area x density) and what the
+  density is taken from, build half-year (Sentinel-2), region, footprint, website.
+  Insights: capacity by country as tagged + estimated (switchable), new capacity timeline per
+  half-year, new array area vs capacity chart, new capacity by region. The growth chart against
+  SERIS is computed from the timeline.
+  Table: columns Capacity (MW), Capacity source and Built (Sentinel-2 half-year). Filtered CSV
+  with the new fields.
+  Help-improve: "Never detected by Sentinel-2" (28) added; "Large systems without capacity" is now
+  "Large systems without a capacity tag" (their capacity is estimated).
+  Method and sources text describes the estimates; its figures come from the data.
+  Downloads: fpv_capacity_timeline.csv added.
+  Design, licence, citation and noindex policy unchanged.
+
+
+FLOATING PV ATLAS v5 - CHANGELOG
+Updated 18 November 2026
+==========================================================
+
+Headline capacity (restored from v3)
+  The headline figure is the estimated capacity again: 9.7 GW at end of 2025, from the
+  paper (satellite-detected area x regional power density). "Capacity by country" opens on
+  the Estimated view, and the growth chart uses the v3 wording.
+  Capacity tagged in OpenStreetMap (5.01 GW across 381 systems) is still shown, in the hero
+  note, the Recorded tags chart view, the system details and the downloads.
+
+New host-water matching (single-script matcher, replaces pass 1 + pass 2)
+  Systems: 1,706 (same OSM identities as v4). Countries: 66 (v4: 65; Maldives added
+  through nearest-land country assignment for offshore systems).
+  Host water found: 1,703 of 1,706 (v4: 1,546).
+    Lake / reservoir 1,660 (v4: 1,507)   River / canal 17 (17)   Other water (wetland) 5 (0)
+    Open water (sea) 21 (22)             Unmatched 3 (160)
+  Matching stages:
+    1 Overture water 1,442 | 2 Overture aquaculture/salt pond 3 | 3 Overture ocean 21
+    4 Overture wetland 5   | 5 Live OSM (Overpass) 232          | unmatched 3
+  Match methods: direct intersection 1,678, ocean intersection 21, 15 m buffer 4.
+  Water bodies: 1,619 polygons, merged into 1,432 distinct host waters (touching polygons
+  of one reservoir are merged before coverage is computed).
+  Coverage (distinct lakes/reservoirs, each counted once): 1,416 water bodies,
+  mean 34.0%, median 33.9%, maximum 100.0%. No out-of-range ratios (v4 had one at 100.3%).
+  Mapped FPV area: 10,309.5 ha (area recomputed by the matcher; v4 10,343.1 ha).
+
+Water outlines
+  Every matched inland system now shows its host-water outline when selected (1,682
+  systems; v4 had outlines for 108). Ocean polygons are not drawn.
+  Display outlines: coordinates rounded to 6 decimals (about 0.1 m); water bodies over
+  1 km2 are simplified by 5-25 m depending on size. The full-detail source polygons are
+  downloadable as fpv_water_bodies.geojson.
+
+Page changes
+  System details: merged water polygons, matching stage and method, offshore/border
+  country note, nearest water for unmatched systems, distance to shore in metres.
+  Help-improve lists: "No host water body found" (3), new "Matched only within 15 m" (4)
+  and "Water almost fully covered (>=95%)" (3); the HydroLAKES and >100% lists are retired.
+  Method and sources text describes the Overture/OSM matching; v4 pass2 caveats removed.
+  Filtered CSV adds water_source and match_stage (replaces water_pass).
+  Downloads: fpv_matches.json replaced by fpv_water_bodies.geojson.
+  Design, map, filters, table, citation, licence and noindex policy unchanged.
