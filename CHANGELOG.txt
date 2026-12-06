@@ -1,3 +1,33 @@
+FLOATING PV ATLAS v12 - CHANGELOG
+Updated 5 December 2026
+==========================================================
+
+OSM capacity & DC/AC basis tagging update (built on v11 UI)
+  - Updated from refreshed fpv_timing_out_v3 (5 Dec 2026), including updated OSM capacity values,
+    explicit DC (MWp/kWp) and AC (MWac) unit tags, and minor polygon refinements.
+  - Systems: 1,522 across 65 countries (v11: 1,524; net -2 from merging way_1144349377 +
+    way_1144349378 into relation_22756633 in Taiwan and relation_22226691 into relation_22136199
+    at Suvarnabhumi Airport, Thailand); mapped FPV area: 9,765.5 ha (v11: 9,765.8 ha).
+  - Capacity: 12,205.1 MW (12.21 GW) total (v11: 12.07 GW):
+      * Recorded in OSM: 514 systems, 9,317.8 MW (76.3% of total; v11: 492 systems, 9,208.5 MW).
+      * Estimated from area: 1,008 systems, 2,887.3 MW (23.7%; v11: 1,032 systems, 2,858.6 MW).
+      * 90% CI for all 1,522 systems: 12.19–12.37 GW.
+  - Capacity basis (DC vs. AC) tagging & model update:
+      * Explicit DC-tagged systems: 340 systems, 7,423.4 MW (v11: 235 systems, 5,898.2 MW; +105).
+      * Explicit AC-tagged systems: 7 systems, 543.6 MW (v11: 3 systems, 404.2 MW; +4).
+      * Unqualified tagged systems: 167 systems, 1,350.9 MW (v11: 254 systems, 2,906.0 MW; -87).
+      * DC-only Huber density model retrained on 334 dated confirmed-DC plants (v11: 232; 5-fold
+        CV = 1.0002, residual sigma = 0.145).
+      * DC-only area model: 12.68 GW (90% CI 12.57–12.99 GW; v11: 12.80 GW); Full DC-calibrated
+        hybrid: 12.54 GW at 1.25x ILR (12.45–12.58 GW across 1.15x–1.30x; v11: 12.58 GW), with
+        15.7% of unqualified tagged systems inferred as likely AC (17 plants, 458.1 MW).
+  - Quarterly timing (2017 Q1 – 2026 Q4): 1,500 dated systems (22 never detected); strictly
+    monotonic timeline from 148.9 MW (2017 Q1) to 12,205.1 MW (2026 Q4, +431.0 MW in Q4);
+    OSM start_date check: n=66, median error 0.0 yr, 95.5% within 1 yr; 15 S1+S2 mid-timeline
+    drops.
+
+----------------------------------------------------------
+
 FLOATING PV ATLAS v11 - CHANGELOG
 Updated 2 December 2026
 ==========================================================

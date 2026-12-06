@@ -108,7 +108,29 @@ for a in meta['annual']:                                  # year X = mean of X Q
     year = a['year']
     assert close(a['inventory_mw'], (tl[4 * (year - 2017) + 3]['capacity_mw'] + tl[4 * (year - 2017) + 4]['capacity_mw']) / 2, 1e-3)
 with (ROOT / 'downloads/fpv_capacity_timeline.csv').open(encoding='utf-8-sig', newline='') as f:
-    assert [[r['period'], float(r['capacity_mw']), float(r['tagged_mw'])] for r in csv.DictReader(f)] == [[t['period'], t['capacity_mw'], t['tagged_mw']] for t in tl]
+    assert [[r['period'], float(r['capacity_mw']), float(r['tagged_mw']), float(r['dc_equivalent_mw']), float(r['dc_equivalent_tagged_mw'])] for r in csv.DictReader(f)] == \
+        [[t['period'], t['capacity_mw'], t['tagged_mw'], t['dc_mw'], t['dc_tagged_mw']] for t in tl]
+
+# DC-equivalent capacity per system at the ratio recorded in the statistics, and the series derived from it
+dc, ilr = meta['dcAc'], meta['dcAc']['defaultIlr']
+scenario = dc['model']['byIlr'][f'{ilr:.2f}']
+tagged = [s for s in S if s.get('cap') is not None]
+assert ilr in (1.15, 1.20, 1.25, 1.30) and all(('dc' in s) == ('cap' in s or 'est' in s) for s in S)
+assert all(r['dc_equivalent_capacity_mw'] == ('' if 'dc' not in s else repr(s['dc'])) for r, s in zip(rows, S))
+assert close(math.fsum(s.get('dc', 0) for s in S), dc['dcEquivalentMW'], 5e-4)
+assert close(math.fsum(s.get('dc', 0) for s in tagged), dc['dcEquivalentTagMW'], 5e-4)
+assert close(math.fsum(s.get('dc', 0) for s in S) - meta['capMW'] - meta['estMW'],
+             scenario['acUpliftMW'] + scenario['unspecUpliftMW'] + scenario['estDcUpliftMW'], 0.05)   # the per-system values against the scenario
+assert all(s['dc'] >= s['cap'] - 1e-9 for s in tagged)                 # the adjustment to DC never reduces a recorded capacity
+for region in meta['byRegion']:
+    group = [s for s in S if s['rg'] == region['r']]
+    assert close(math.fsum(s.get('dc', 0) for s in group if s.get('cap') is not None), region['dcTagMW'])
+    assert close(math.fsum(s.get('dc', 0) for s in group if s.get('est') is not None), region['dcEstMW'])
+assert all(t['dc_mw'] >= t['capacity_mw'] and t['dc_mw'] >= t['dc_tagged_mw'] >= t['tagged_mw'] >= 0 for t in tl)
+assert all(b['dc_mw'] >= a['dc_mw'] - 1e-6 for a, b in zip(tl, tl[1:])), 'DC-equivalent capacity timeline must be monotonic'
+assert close(tl[-1]['dc_mw'], dc['dcEquivalentMW'], 0.05) and close(tl[-1]['dc_tagged_mw'], dc['dcEquivalentTagMW'], 0.05)
+for a in meta['annual']:                                  # the DC series follows the same year rule
+    assert close(a['inventory_dc_mw'], (tl[4 * (a['year'] - 2017) + 3]['dc_mw'] + tl[4 * (a['year'] - 2017) + 4]['dc_mw']) / 2, 1e-3)
 
 ts = var('data/timeseries.js', 'FPV_TS')
 assert ts['periods'] == [t['period'] for t in tl]
@@ -123,4 +145,4 @@ subprocess.run([sys.executable, str(ROOT / 'tools/build_data.py')], check=True, 
 assert before == {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in files}
 print(f"PASS: {meta['n']} systems, {meta['countries']} countries, {meta['waterBodiesN']} water polygons, {meta['waterOutlineN']} systems with outlines; "
       f"{meta['capN']} tagged ({meta['capMW']:,.1f} MW) and {meta['estN']} estimated ({meta['estMW']:,.1f} MW) systems match the OSM capacity table "
-      f"and v11 quarterly timing; {len(tl)} monotonic quarters; {len(ts['byId'])} S1+S2 time series; deterministic rebuild.")
+      f"and v12 quarterly timing; {len(tl)} monotonic quarters, reported and DC-equivalent ({dc['dcEquivalentMW'] / 1000:.2f} GWp at {ilr}x DC/AC); {len(ts['byId'])} S1+S2 time series; deterministic rebuild.")

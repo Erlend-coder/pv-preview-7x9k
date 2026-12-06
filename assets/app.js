@@ -1,4 +1,4 @@
-/* Floating PV Atlas v11 — application code. No external libraries. */
+/* Floating PV Atlas v12 — application code. No external libraries. */
 (function () {
 'use strict';
 
@@ -34,6 +34,8 @@ function fmtCap(mw) {
   if (mw >= 1000) return nf2.format(mw / 1000) + ' GW';
   return (mw >= 100 ? nf0.format(mw) : mw >= 10 ? nf1.format(mw) : nf2.format(mw)) + ' MW';
 }
+/* DC-equivalent capacity is in peak watts: GWp / MWp */
+const fmtCapDc = mw => fmtCap(mw).replace(/(G|M)W$/, '$&p');
 function fmtArea(ha) {
   if (ha == null) return '—';
   if (ha >= 100) return nf0.format(ha) + ' ha';
@@ -47,6 +49,7 @@ const title = s => s.name || (s.wn ? 'FPV on ' + s.wn : 'Unnamed system');
 const osmRef = s => s.id.replace('_', '/');
 const srcOf = s => s.cap != null ? 'tagged' : s.est != null ? 'estimated' : 'none';
 const capOf = s => s.cap ?? s.est ?? null;
+const dcCapOf = s => s.dc ?? capOf(s);                                     // DC-equivalent capacity where the data carries it, else as reported
 const capText = s => s.cap != null ? fmtCap(s.cap) : s.est != null ? '≈ ' + fmtCap(s.est) : '—';
 const density = s => s.den ?? null;
 const denText = s => { const d = density(s); return d == null ? '—' : (s.src === 'estimated' ? '≈ ' : '') + nf2.format(d) + ' MW/ha'; };
@@ -149,7 +152,6 @@ setTxt('#footOrg', CFG.orgLine || '');
 setTxt('#licenseLine', CFG.licenseLine || '');
 setTxt('#citeText', CFG.citation || '');
 const cl = $('#contactLink'); if (cl) { cl.textContent = CFG.contactEmail || ''; cl.href = 'mailto:' + (CFG.contactEmail || ''); }
-setTxt('#snapshotLabel', META.snapshot || 'Global inventory');
 
 const CAP = META.capacity || {};
 const cohorts = (CAP.densityByBuildYear || []).filter(c => c.n >= 30), early = cohorts[0], late = cohorts[cohorts.length - 1];
@@ -158,16 +160,18 @@ const extract = META.osmExtractDate ? new Date(META.osmExtractDate + 'T00:00:00Z
 
 setTxt('#recordedN', nf0.format(META.capN));
 setTxt('#estimatedN2', nf0.format(META.estN));
-setTxt('#systemsN', nf0.format(META.n));
 if (extract) setTxt('#extractLine', `Extract date: ${extract}.`);
 
 (function methodText() {
-  const annual = META.annual || [], lastA = annual[annual.length - 1], dating = CAP.datingCheck;
-  setTxt('#estShare', Math.round(META.estMW / TOTAL_MW * 100) + '%');
-  if (CAP.interval90MW) setTxt('#intervalText', fmtCap(CAP.interval90MW[0]) + ' – ' + fmtCap(CAP.interval90MW[1]));
-  const ndCount = S.filter(x => x.nd).length;
-  setTxt('#neverDetectedText', nf0.format(ndCount) + ' system' + (ndCount === 1 ? '' : 's'));
-  if (lastA) setTxt('#serisText', `In ${lastA.year} this inventory stood at ${Math.round(lastA.inventory_mw / lastA.seris_mw * 100)}% of the SERIS global figure.`);
+  const dating = CAP.datingCheck;
+  if (CAP.interval90MW) {
+    const dcMeta = META.dcAc;
+    const repCi = `${fmtCap(TOTAL_MW)} as reported, 90% CI ${fmtCap(CAP.interval90MW[0])} – ${fmtCap(CAP.interval90MW[1])}`;
+    const dcPart = dcMeta && Number.isFinite(dcMeta.dcEquivalentMW)
+      ? `; ${fmtCapDc(dcMeta.dcEquivalentMW)} DC-equivalent at ${dcMeta.defaultIlr || 1.25}× DC/AC`
+      : '';
+    setTxt('#intervalText', repCi + dcPart);
+  }
   setTxt('#densityText', densityText);
   const st = CAP.settings || {};
   const unit = META.cadence === 'quarter' ? 'quarter' : 'half-year';
@@ -181,21 +185,28 @@ $('#copyCite')?.addEventListener('click', e => {
 
 /* ---------- KPIs ---------- */
 (function kpis() {
-  const dc = META.dcAc, m125 = dc && dc.model && dc.model.byIlr && dc.model.byIlr['1.25'];
-  const dcUpMW = m125 ? (m125.acUpliftMW + m125.unspecUpliftMW + m125.estDcUpliftMW) : 0;
-  const dcAdjGW = ((TOTAL_MW + dcUpMW) / 1000).toFixed(2);
+  const dc = META.dcAc, ilr = dc && dc.defaultIlr;
+  const dcAdj = dc && Number.isFinite(dc.dcEquivalentMW) && dc.dcEquivalentMW > TOTAL_MW;
+  const dcMW = dcAdj ? dc.dcEquivalentMW : TOTAL_MW;
+  const dcAdjGW = (dcMW / 1000).toFixed(2);
   const items = [
     { v: META.n, d: 0, unit: 'systems' },
-    { v: TOTAL_MW / 1000, d: 2, unit: 'GW', dcTip: dcUpMW > 0 ? `<b>${dcAdjGW} GW DC-adjusted</b>Click to view breakdown` : '' },
+    { v: dcMW / 1000, d: 2, unit: dcAdj ? 'GWp' : 'GW', dcTip: dcAdj ? 'Click to view breakdown' : '' },
     { v: META.countries, d: 0, unit: 'countries' },
     { v: META.areaHa, d: 0, unit: 'ha' },
   ];
   const box = $('#kpis');
   box.innerHTML = items.map(k => k.dcTip
-    ? `<div class="kpi kpi-has-tip" tabindex="0" role="button" aria-label="Global capacity: ${dcAdjGW} GW DC-adjusted"><dd>0</dd><div class="kpi-tip">${k.dcTip}</div></div>`
+    ? `<div class="kpi kpi-has-tip" tabindex="0" role="button" aria-label="Global capacity: ${dcAdjGW} GWp DC-adjusted. Click to view breakdown"><dd>0</dd><div class="kpi-tip">${k.dcTip}</div></div>`
     : `<div class="kpi"><dd>0</dd></div>`).join('');
   const dcKpi = $('.kpi-has-tip', box);
-  if (dcKpi) dcKpi.addEventListener('click', () => $('#dcAcCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  if (dcKpi) {
+    const goBreakdown = () => $('#dcAcCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    dcKpi.addEventListener('click', goBreakdown);
+    dcKpi.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goBreakdown(); }
+    });
+  }
   const els = $$('dd', box);
   const t0 = performance.now(), dur = REDUCED ? 0 : 1200;
   (function tick(now) {
@@ -203,8 +214,7 @@ $('#copyCite')?.addEventListener('click', e => {
     els.forEach((el, i) => {
       const k = items[i], val = k.v * e;
       el.innerHTML = (k.d ? val.toFixed(k.d) : nf0.format(Math.round(val)))
-        + (k.unit ? `<small>${k.unit}</small>` : '')
-        + (k.dcTip ? `<span class="kpi-hint" aria-hidden="true">i</span>` : '');
+        + (k.unit ? `<small>${k.unit}</small>` : '');
     });
     if (p < 1) requestAnimationFrame(tick);
   })(t0);
@@ -531,6 +541,20 @@ map.onView = () => {
   }, 450);
 };
 let curBase = 'light';
+let showPolygons = true;
+function setPolygons(on) {
+  showPolygons = !!on;
+  const btn = $('#polyToggle');
+  if (btn) {
+    const label = showPolygons ? 'Hide polygons' : 'Show polygons';
+    btn.classList.toggle('on', showPolygons);
+    btn.setAttribute('aria-pressed', String(showPolygons));
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+  map.invalidate();
+}
+$('#polyToggle')?.addEventListener('click', () => setPolygons(!showPolygons));
 function setBase(k) {
   const b = BASES[k] || BASES.light;
   curBase = k;
@@ -638,6 +662,7 @@ map.drawOverlay = function (ctx, m) {
     }
   };
   const onScreen = sh => { const x0 = sh.bb[0] * sz + ox, x1 = sh.bb[2] * sz + ox, y0 = sh.bb[1] * sz + oy, y1 = sh.bb[3] * sz + oy; return x1 > -20 && x0 < W + 20 && y1 > -20 && y0 < H + 20; };
+  let hasPoly = false;
 
   if (selected) {
     const h = (window.FPV_WATER_OF || {})[selected.id], ws = h && waterCache.get(h);
@@ -646,6 +671,8 @@ map.drawOverlay = function (ctx, m) {
       const col = /river|canal|stream|drain/.test(f.k || '') ? CLASSES.river.color : f.k === 'wetland' ? CLASSES.other_water.color : CLASSES.lake_or_reservoir.color;
       for (const sh of f.shapes) {
         if (!onScreen(sh)) continue;
+        hasPoly = true;
+        if (!showPolygons) continue;
         trace(sh); ctx.globalAlpha = .14; ctx.fillStyle = col; ctx.fill('evenodd');
         ctx.globalAlpha = .9; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
       }
@@ -670,7 +697,8 @@ map.drawOverlay = function (ctx, m) {
       }
     }
     if (t > 0) {
-      for (const sh of s.shapes) {
+      hasPoly = true;
+      if (showPolygons) for (const sh of s.shapes) {
         if (!onScreen(sh)) continue;
         trace(sh); ctx.globalAlpha = (open ? .18 : .58) * t; ctx.fillStyle = col; ctx.fill('evenodd');
         ctx.globalAlpha = t; ctx.strokeStyle = col; ctx.lineWidth = open ? 1.8 : 1.4; ctx.stroke();
@@ -678,11 +706,13 @@ map.drawOverlay = function (ctx, m) {
     }
     drawn.push({ s, x, y, r, t });
   }
+  const polyBtn = $('#polyToggle');
+  if (polyBtn) polyBtn.hidden = showPolygons && !hasPoly;
   ctx.globalAlpha = 1;
   const ring = (s, w, col) => {
     const d = drawn.find(q => q.s === s); if (!d) return;
     ctx.strokeStyle = col; ctx.lineWidth = w;
-    if (d.t > .5) { for (const sh of s.shapes) { if (onScreen(sh)) { trace(sh); ctx.stroke(); } } }
+    if (d.t > .5) { if (showPolygons) for (const sh of s.shapes) { if (onScreen(sh)) { trace(sh); ctx.stroke(); } } }
     else { ctx.beginPath(); ctx.arc(d.x, d.y, d.r + 3, 0, 6.2832); ctx.stroke(); }
   };
   const hiCol = curBase === 'light' ? '#0f172a' : '#ffffff';
@@ -1271,11 +1301,13 @@ function barChart(el, items, o = {}) {
 function svgEl(W, H, inner, label) { return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" class="chart">${inner}</svg>`; }
 
 (function insights() {
+  const dc = S.some(s => s.dc != null), capTxt = dc ? fmtCapDc : fmtCap;
+  const dcTotalMW = (dc && META.dcAc && Number.isFinite(META.dcAc.dcEquivalentMW)) ? META.dcAc.dcEquivalentMW : TOTAL_MW;
   const cnt = new Map(), tag = new Map(), est = new Map(), tagn = new Map(), estn = new Map();
   S.forEach(s => {
     cnt.set(s.cn, (cnt.get(s.cn) || 0) + 1);
-    if (s.cap != null) { tag.set(s.cn, (tag.get(s.cn) || 0) + s.cap); tagn.set(s.cn, (tagn.get(s.cn) || 0) + 1); }
-    if (s.est != null) { est.set(s.cn, (est.get(s.cn) || 0) + s.est); estn.set(s.cn, (estn.get(s.cn) || 0) + 1); }
+    if (s.cap != null) { tag.set(s.cn, (tag.get(s.cn) || 0) + (dc ? (s.dc ?? s.cap) : s.cap)); tagn.set(s.cn, (tagn.get(s.cn) || 0) + 1); }
+    if (s.est != null) { est.set(s.cn, (est.get(s.cn) || 0) + (dc ? (s.dc ?? s.est) : s.est)); estn.set(s.cn, (estn.get(s.cn) || 0) + 1); }
   });
 
   /* Systems by country (all countries, scrollable + flippable) */
@@ -1298,17 +1330,17 @@ function svgEl(W, H, inner, label) { return `<svg viewBox="0 0 ${W} ${H}" role="
   let capScope = 'country', capMode = 'total', capAsc = false;
   const byCountry = [...new Set([...tag.keys(), ...est.keys()])].map(c => ({ c, tag: tag.get(c) || 0, est: est.get(c) || 0, tagN: tagn.get(c) || 0, estN: estn.get(c) || 0 }))
     .sort((a, b) => (b.tag + b.est) - (a.tag + a.est));
-  const byRegion = (META.byRegion || []).map(r => ({ c: r.r, tag: r.tagMW, est: r.estMW, tagN: r.tagN, estN: r.estN }))
+  const byRegion = (META.byRegion || []).map(r => ({ c: r.r, tag: dc ? (r.dcTagMW ?? r.tagMW) : r.tagMW, est: dc ? (r.dcEstMW ?? r.estMW) : r.estMW, tagN: r.tagN, estN: r.estN }))
     .sort((a, b) => (b.tag + b.est) - (a.tag + a.est));
   const CAP_VIEWS = {
-    total: r => ({ c: r.c, v: r.tag + r.est, v2: r.est, txt: fmtCap(r.tag + r.est), tip: `${fmtCap(r.tag)} recorded + ≈ ${fmtCap(r.est)} estimated` }),
-    tagged: r => ({ c: r.c, v: r.tag, txt: fmtCap(r.tag), tip: `${r.tagN} systems with recorded capacity` }),
-    estimated: r => ({ c: r.c, v: r.est, txt: '≈ ' + fmtCap(r.est), tip: `${r.estN} area-estimated systems` }),
+    total: r => ({ c: r.c, v: r.tag + r.est, v2: r.est, txt: capTxt(r.tag + r.est), tip: `${capTxt(r.tag)} recorded + ≈ ${capTxt(r.est)} estimated` }),
+    tagged: r => ({ c: r.c, v: r.tag, txt: capTxt(r.tag), tip: `${r.tagN} systems with recorded capacity` }),
+    estimated: r => ({ c: r.c, v: r.est, txt: '≈ ' + capTxt(r.est), tip: `${r.estN} area-estimated systems` }),
   };
   const CAP_NOTES = {
-    total: `Recorded (dark) + estimated (light) · Total: ${fmtCap(TOTAL_MW)}.`,
-    tagged: `Recorded nameplate capacity (${nf0.format(META.capN)} systems).`,
-    estimated: `Area-estimated capacity (${nf0.format(META.estN)} systems).`,
+    total: `Recorded (dark) + estimated (light)${dc ? ', DC-equivalent' : ''} · Total: ${capTxt(dcTotalMW)}.`,
+    tagged: `Recorded nameplate capacity${dc ? ', DC-adjusted' : ''} (${nf0.format(META.capN)} systems).`,
+    estimated: `Area-estimated capacity${dc ? ', DC-equivalent' : ''} (${nf0.format(META.estN)} systems).`,
   };
   function drawCap(slideDir) {
     const src = capScope === 'region' ? byRegion : byCountry;
@@ -1494,7 +1526,10 @@ function timelineChart() {
   const A = META.annual || [];
   const isQ = T[0].period.includes('Q'), unit = isQ ? 'quarter' : 'half-year';
   const n = T.length, W = 900, H = 310, L = 52, R = 24, Tp = 34, B = 34;
-  const tot = T.map(t => t.capacity_mw), tag = T.map(t => t.tagged_mw);
+  /* DC-equivalent capacity in peak watts where the data carries it: SERIS reports GWp, so that is the series it is
+     compared with, and the one the headline shows. The as-reported curve stays as a reference. */
+  const dc = T.every(t => Number.isFinite(t.dc_mw)), capTxt = dc ? fmtCapDc : fmtCap;
+  const tot = T.map(t => dc ? t.dc_mw : t.capacity_mw), tag = T.map(t => dc ? t.dc_tagged_mw : t.tagged_mw), rep = T.map(t => t.capacity_mw);
   const maxSeris = Math.max(0, ...A.map(a => a.seris_mw || 0));
   const ymax = Math.ceil(Math.max(...tot, maxSeris) / 1000 / 2) * 2;
   const X = i => L + (i + .5) / n * (W - L - R), Y = v => Tp + (1 - v / 1000 / ymax) * (H - Tp - B);
@@ -1505,6 +1540,7 @@ function timelineChart() {
   const base = `L${X(n - 1).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z`;
   s += `<path d="${top(tot)}${base}" fill="url(#tl-est)"/><path d="${top(tot)}" fill="none" stroke="#1d6fa5" stroke-width="2"/>`;
   s += `<path d="${top(tag)}${base}" fill="url(#tl-tag)"/><path d="${top(tag)}" fill="none" stroke="#c96a1b" stroke-width="2"/>`;
+  if (dc) s += `<path d="${top(rep)}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3" pointer-events="none"/>`;
   s += `<line class="tl-cursor" x1="0" x2="0" y1="${Tp}" y2="${H - B}" stroke="#94a3b8" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/>`;
   s += `<circle class="tl-dot-tot" r="4" fill="#ffffff" stroke="#1d6fa5" stroke-width="2" visibility="hidden" pointer-events="none"/>`;
   s += `<circle class="tl-dot-rec" r="3.5" fill="#ffffff" stroke="#c96a1b" stroke-width="1.8" visibility="hidden" pointer-events="none"/>`;
@@ -1517,7 +1553,7 @@ function timelineChart() {
     if (a.seris_mw == null) return null;
     const idx = pIdx.get(a.year + 'Q4') ?? pIdx.get(a.year + 'H2');
     if (idx == null) return null;
-    return [X(idx + .5), Y(a.seris_mw), a.seris_mw, a.year, a.inventory_mw];
+    return [X(idx + .5), Y(a.seris_mw), a.seris_mw, a.year, dc ? (a.inventory_dc_mw ?? a.inventory_mw) : a.inventory_mw];
   }).filter(Boolean);
   if (serPts.length) {
     s += `<path d="${serPts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('')}" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-dasharray="4 4" opacity=".75" pointer-events="none"/>`;
@@ -1526,11 +1562,13 @@ function timelineChart() {
     });
   }
 
-  s += `<text x="${L - 8}" y="${Tp - 14}" text-anchor="end">GW</text><text x="${X(n - 1)}" y="${Y(tot[n - 1]) - 12}" text-anchor="end" style="fill:var(--text);font-weight:600">${fmtCap(tot[n - 1])}</text>`;
+  s += `<text x="${L - 8}" y="${Tp - 14}" text-anchor="end">${dc ? 'GWp' : 'GW'}</text><text x="${X(n - 1)}" y="${Y(tot[n - 1]) - 12}" text-anchor="end" style="fill:var(--text);font-weight:600">${capTxt(tot[n - 1])}</text>`;
+  const serisX = dc ? 400 : 292;
   s += `<g transform="translate(${L + 8},${Tp - 22})"><circle r="4.5" cx="5" cy="0" fill="#c96a1b"/><text x="15" y="4">Recorded capacity</text><circle r="4.5" cx="144" cy="0" fill="#1d6fa5"/><text x="154" y="4">Estimated capacity</text>` +
-    (serPts.length ? `<rect x="292" y="-4" width="8" height="8" rx="1.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/><text x="306" y="4">SERIS private database</text>` : '') + `</g>`;
+    (dc ? `<line x1="290" x2="302" y1="0" y2="0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/><text x="308" y="4">As reported</text>` : '') +
+    (serPts.length ? `<rect x="${serisX}" y="-4" width="8" height="8" rx="1.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/><text x="${serisX + 14}" y="4">SERIS private database</text>` : '') + `</g>`;
   const host = $('#timeline'), tip = $('#timelineTip');
-  host.innerHTML = svgEl(W, H, s, `Installed floating PV capacity per ${unit} alongside SERIS private database`);
+  host.innerHTML = svgEl(W, H, s, `${dc ? 'DC-equivalent installed' : 'Installed'} floating PV capacity per ${unit} alongside SERIS private database`);
   if (tip) {
     const svg = host.querySelector('svg');
     const cur = svg && svg.querySelector('.tl-cursor');
@@ -1550,11 +1588,12 @@ function timelineChart() {
         cur && (cur.setAttribute('x1', X(idx)), cur.setAttribute('x2', X(idx)), cur.setAttribute('visibility', 'visible'));
         dTot && (dTot.setAttribute('cx', X(idx)), dTot.setAttribute('cy', Y(tot[idx])), dTot.setAttribute('visibility', 'visible'));
         dRec && (dRec.setAttribute('cx', X(idx)), dRec.setAttribute('cy', Y(tag[idx])), dRec.setAttribute('visibility', 'visible'));
-        tip.innerHTML = `<b>${fmtHalf(t.period)}</b><span>Total: <strong>${fmtCap(t.capacity_mw)}</strong></span><span>Recorded: <em>${fmtCap(t.tagged_mw)}</em></span><span>${nf0.format(t.systems_complete)} systems complete</span>`;
+        tip.innerHTML = `<b>${fmtHalf(t.period)}</b><span>Total: <strong>${capTxt(tot[idx])}</strong></span><span>Recorded: <em>${capTxt(tag[idx])}</em></span>` +
+          (dc ? `<span>As reported: <em>${fmtCap(t.capacity_mw)}</em></span>` : '') + `<span>${nf0.format(t.systems_complete)} systems complete</span>`;
       } else {
         hideCur();
         const q = serPts[idx];
-        tip.innerHTML = `<b>SERIS private database (${q[3]})</b><span>SERIS total: <strong>${fmtCap(q[2])}</strong></span>${q[4] != null ? `<span>Atlas (${q[3]}): <em>${fmtCap(q[4])}</em> (${Math.round(q[4] / q[2] * 100)}%)</span>` : ''}`;
+        tip.innerHTML = `<b>SERIS private database (${q[3]})</b><span>SERIS total: <strong>${capTxt(q[2])}</strong></span>${q[4] != null ? `<span>Atlas (${q[3]}): <em>${capTxt(q[4])}</em> (${Math.round(q[4] / q[2] * 100)}%)</span>` : ''}`;
       }
       tip.hidden = false;
       const box = host.getBoundingClientRect();
@@ -1566,15 +1605,11 @@ function timelineChart() {
     host.onmouseleave = () => { tip.hidden = true; hideCur(); };
   }
   const first = T[0].period, last = T[n - 1].period;
-  $('#timelineTitle').textContent = `Cumulative capacity, ${fmtHalf(first)} – ${fmtHalf(last)}`;
-  $('#timelineNote').textContent = `Installed capacity per ${unit} from satellite detections.`;
-}
-
-function regionChart() {
-  const R = META.byRegion;
-  if (!R || !R.length) { $('#regionCard').hidden = true; return; }
-  barChart($('#chartRegion'), R.map(r => ({ c: r.r, v: r.tagMW + r.estMW, v2: r.estMW, txt: fmtCap(r.tagMW + r.estMW),
-    tip: `${r.n} systems: ${fmtCap(r.tagMW)} recorded + ≈ ${fmtCap(r.estMW)} estimated` })), { cls: 'blue stack', link: false });
+  $('#timelineTitle').textContent = `Cumulative ${dc ? 'DC-equivalent ' : ''}capacity, ${fmtHalf(first)} – ${fmtHalf(last)}`;
+  const ilr = META.dcAc && META.dcAc.defaultIlr;
+  $('#timelineNote').textContent = dc && ilr   /* one line: the caption is clipped with an ellipsis */
+    ? `Per ${unit} from satellite detections, DC-equivalent at a ${ilr}× DC/AC ratio (the basis SERIS reports). As reported: ${fmtCap(rep[n - 1])}.`
+    : `Installed capacity per ${unit} from satellite detections.`;
 }
 
 function scatterChart() {
@@ -1684,9 +1719,9 @@ function capDistChart(mode = 'count') {
    CSV EXPORT (filtered systems from map explorer)
    ===================================================================== */
 $('#csvBtn')?.addEventListener('click', () => {
-  const head = ['site_id', 'osm_url', 'name', 'operator', 'start_date', 'website', 'country_code', 'country', 'latitude', 'longitude', 'mapped_area_ha', 'capacity_source', 'recorded_capacity_mw', 'estimated_capacity_mw', 'estimate_basis', 'power_density_mw_ha', 'region', 'size_class', 'footprint', 'build_halfyear', 'build_year', 'host_water_class', 'host_water_name', 'host_water_uid', 'host_water_area_ha', 'water_coverage_pct', 'fpv_systems_on_same_water', 'total_fpv_area_ha_on_water', 'matched_water_bodies', 'water_source', 'water_match_method', 'match_stage', 'host_water_outline_included', 'distance_to_shore_m', 'shore_label'];
+  const head = ['site_id', 'osm_url', 'name', 'operator', 'start_date', 'website', 'country_code', 'country', 'latitude', 'longitude', 'mapped_area_ha', 'capacity_source', 'recorded_capacity_mw', 'estimated_capacity_mw', 'estimate_basis', 'power_density_mw_ha', 'region', 'size_class', 'footprint', 'build_quarter', 'build_year', 'host_water_class', 'host_water_name', 'host_water_uid', 'host_water_area_ha', 'water_coverage_pct', 'fpv_systems_on_same_water', 'total_fpv_area_ha_on_water', 'matched_water_bodies', 'water_source', 'water_match_method', 'match_stage', 'host_water_outline_included', 'distance_to_shore_m', 'shore_label', 'dc_equivalent_capacity_mw'];
   const q = v => { v = String(v ?? ''); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const lines = [head.join(',')].concat(F.rows.map(s => [s.id, s.osm, s.name, s.op, s.sd, s.web, s.cc, s.cn, s.lat, s.lon, s.a, s.src, s.cap, s.est, s.basis, s.den, s.rg, s.sz, s.fp, s.bh, s.by, s.cl, s.wn, s.wu, s.wa, s.cov, s.n, s.tot, s.mb, s.ws, s.wm, s.st, s.wg, s.sh, s.sl].map(q).join(',')));
+  const lines = [head.join(',')].concat(F.rows.map(s => [s.id, s.osm, s.name, s.op, s.sd, s.web, s.cc, s.cn, s.lat, s.lon, s.a, s.src, s.cap, s.est, s.basis, s.den, s.rg, s.sz, s.fp, s.bh, s.by, s.cl, s.wn, s.wu, s.wa, s.cov, s.n, s.tot, s.mb, s.ws, s.wm, s.st, s.wg, s.sh, s.sl, s.dc].map(q).join(',')));
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fpv_systems_filtered.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
@@ -1903,6 +1938,9 @@ function drawTsInspector(s, keepQ = false) {
 
 function buildYearChart(metric) {
   const el = $('#chartBuildYear'); if (!el) return;
+  const dc = S.some(s => s.dc != null), capTxt = dc ? fmtCapDc : fmtCap;
+  const mwBtn = $('#byMetricSeg button[data-v="mw"]');
+  if (mwBtn) mwBtn.textContent = dc ? 'MWp' : 'MW';
   const yrs = [...new Set(S.filter(s => s.by != null).map(s => s.by))].sort((a, b) => a - b);
   if (!yrs.length) return;
   const regs = [['Asia', '#0f766e'], ['Europe', '#1d6fa5'], ['Other', '#d97706']];
@@ -1911,7 +1949,7 @@ function buildYearChart(metric) {
     S.forEach(s => {
       if (s.by !== y) return;
       const r = s.rg === 'Asia' || s.rg === 'Europe' ? s.rg : 'Other';
-      out[r] += metric === 'mw' ? (capOf(s) || 0) : 1;
+      out[r] += metric === 'mw' ? (dcCapOf(s) || 0) : 1;
     });
     out.tot = out.Asia + out.Europe + out.Other;
     return out;
@@ -1923,7 +1961,7 @@ function buildYearChart(metric) {
   const Y = v => Tp + (1 - v / ymax) * (H - Tp - B);
   let s = `<text x="2" y="14" text-anchor="start" style="fill:#64748b;font-size:9.5px">${metric === 'mw' ? 'Capacity' : 'Systems'}</text>`;
   for (let v = 0; v <= ymax; v += yStep) {
-    const lbl = metric === 'mw' ? (v === 0 ? '0' : v >= 1000 ? nf1.format(v / 1000) + ' GW' : v + '') : String(v);
+    const lbl = metric === 'mw' ? (v === 0 ? '0' : v >= 1000 ? nf1.format(v / 1000) + (dc ? ' GWp' : ' GW') : v + '') : String(v);
     s += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${lbl}</text>`;
   }
   agg.forEach((a, i) => {
@@ -1932,7 +1970,7 @@ function buildYearChart(metric) {
     regs.forEach(([r, col]) => {
       const v = a[r]; if (!v) return;
       const y1 = Y(acc + v), y0 = Y(acc);
-      s += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0.8, y0 - y1).toFixed(1)}" fill="${col}"><title>${a.y === 2017 ? '≤2017' : a.y} · ${r}: ${metric === 'mw' ? fmtCap(v) : nf0.format(v) + ' systems'}</title></rect>`;
+      s += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0.8, y0 - y1).toFixed(1)}" fill="${col}"><title>${a.y === 2017 ? '≤2017' : a.y} · ${r}: ${metric === 'mw' ? capTxt(v) : nf0.format(v) + ' systems'}</title></rect>`;
       acc += v;
     });
     s += `<text x="${(L + (i + .5) * bw).toFixed(1)}" y="${H - 12}" text-anchor="middle">${a.y === 2017 ? '≤17' : String(a.y).slice(2)}</text>`;
@@ -1941,7 +1979,7 @@ function buildYearChart(metric) {
   el.innerHTML = svgEl(W, H, s, 'New floating PV installations by build year and region');
   const peak = agg.reduce((a, b) => b.tot > a.tot ? b : a, agg[0]);
   $('#buildYearNote').textContent = metric === 'mw'
-    ? `Capacity completed each year by region. Peak: ${peak.y} (${fmtCap(peak.tot)}).`
+    ? `${dc ? 'DC-equivalent capacity' : 'Capacity'} completed each year by region. Peak: ${peak.y} (${capTxt(peak.tot)}).`
     : `Systems completed each year by region. Peak: ${peak.y} (${nf0.format(peak.tot)} systems).`;
 }
 
@@ -1957,9 +1995,9 @@ function densityByYearChart() {
     const v = y0 + (y1 - y0) * i / 4;
     s += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v.toFixed(2)}</text>`;
   }
-  const series = [['all_mw_ha', 'Global', '#0f172a', 2.3], ['asia_mw_ha', 'Asia', '#0f766e', 1.8], ['europe_mw_ha', 'Europe', '#d97706', 1.8]];
-  series.forEach(([k, lbl, col, sw]) => {
-    const pts = rows.map((r, i) => Number.isFinite(r[k]) ? [X(i), Y(r[k]), r[k], r.cohort, r.n] : null).filter(Boolean);
+  const series = [['all_mw_ha', 'Global', '#0f172a', 2.3, 'n'], ['asia_mw_ha', 'Asia', '#0f766e', 1.8, 'n_asia'], ['europe_mw_ha', 'Europe', '#d97706', 1.8, 'n_europe']];
+  series.forEach(([k, lbl, col, sw, nk]) => {
+    const pts = rows.map((r, i) => Number.isFinite(r[k]) ? [X(i), Y(r[k]), r[k], r.cohort, r[nk]] : null).filter(Boolean);
     if (pts.length > 1) s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="${sw}"/>`;
     pts.forEach(p => { s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4" fill="${col}"><title>${lbl} (${p[3]}): ${p[2].toFixed(2)} MW/ha (n=${p[4]})</title></circle>`; });
   });
@@ -1983,28 +2021,16 @@ function dcAcScenarioChart(ilr = 1.25) {
 
   /* Palette: 2 accents (blue + amber) & neutral slate; dotted outline = DC expansion in same colour */
   const C_DC = '#1d6fa5', C_UNQ = '#94a3b8', C_EST = '#93c5fd', C_AC = '#d97706';
-  const tipDc = `Confirmed DC: ${gw(dcMW)} GW (${nf0.format(d.dc.n)} systems)\nExplicitly tagged MWp / DC — kept as reported.`;
-  const tipUnqBase = `Unstated (MW): ${gw(unqMW)} GW (${nf0.format(d.unqualified.n)} systems)\nReported as plain MW/kW without specifying DC or AC.`;
-  const tipUnqAdj = `Unstated (MW): ${gw(unqMW)} → ${gw(unqMW + unUp)} GW (+${nf0.format(unUp)} MW)\nReported as plain MW/kW without stating DC or AC.\nDensity vs. confirmed-DC plants indicates ~${m ? m.piAcPct : 0}% (${m ? m.likelyAcN : 0} systems) are AC-rated; scaled by ${ilrStr}.`;
-  const tipEstBase = `Area-estimated: ${gw(estMW)} GW (${nf0.format(d.estimated.n)} systems)\nNo published capacity; estimated from mapped array area.`;
-  const tipEstAdj = `Area-estimated: ${gw(estMW)} → ${gw(estMW + estUp)} GW (+${nf0.format(estUp)} MW)\nRe-estimated from array area using a density model trained only on confirmed-DC plants.`;
-  const tipAcBase = `Confirmed AC: ${gw(acMW)} GW (${nf0.format(d.ac.n)} systems)\nExplicitly tagged MWac / MVA.`;
-  const tipAcAdj = `Confirmed AC: ${gw(acMW)} → ${gw(acMW + acUp)} GW (+${nf0.format(acUp)} MW)\nExplicitly tagged AC; scaled directly by ${ilrStr} DC/AC ratio.`;
+  const tipDc = `Confirmed DC: ${gw(dcMW)} GWp (${nf0.format(d.dc.n)} systems)\nExplicitly tagged MWp / DC — kept as reported.`;
+  const unqDesc = 'Reported as plain MW/kW with no DC or AC stated — a mix of both, and it is currently unknown which system is which.';
+  const tipUnqAdj = `DC/AC unspecified: ${gw(unqMW)} → ${gw(unqMW + unUp)} GWp (+${nf0.format(unUp)} MWp)\n${unqDesc}\nDensity vs. confirmed-DC plants indicates ~${m ? m.piAcPct : 0}% (${m ? m.likelyAcN : 0} systems) are AC-rated; scaled by ${ilrStr}.`;
+  const tipEstAdj = `Area-estimated: ${gw(estMW)} → ${gw(estMW + estUp)} GWp (+${nf0.format(estUp)} MWp)\nRe-estimated from array area using a density model trained only on confirmed-DC plants.`;
+  const tipAcAdj = `Confirmed AC: ${gw(acMW)} GWac → ${gw(acMW + acUp)} GWp (+${nf0.format(acUp)} MWp)\nExplicitly tagged AC; scaled directly by ${ilrStr} DC/AC ratio.`;
 
   const rows = [
     {
-      lbl: 'As reported',
-      tot: baseMW,
-      uplift: 0,
-      segs: [
-        { mw: dcMW, col: C_DC, tip: tipDc },
-        { mw: unqMW, col: C_UNQ, tip: tipUnqBase },
-        { mw: estMW, col: C_EST, tip: tipEstBase },
-        { mw: acMW, col: C_AC, tip: tipAcBase },
-      ],
-    },
-    {
       lbl: 'DC-adjusted',
+      unit: 'GWp',
       tot: baseMW + hybUp,
       uplift: hybUp,
       segs: [
@@ -2020,17 +2046,17 @@ function dcAcScenarioChart(ilr = 1.25) {
   ];
 
   const maxGW = Math.ceil((baseMW + hybUp + 400) / 2000) * 2;
-  const W = 900, L = 112, R = 148, T = 36, rowH = 46, barH = 24, B = 28;
+  const W = 900, L = 112, R = 96, T = 36, rowH = 46, barH = 24, B = 28;
   const H = T + rows.length * rowH + B;
   const X = mw => L + (mw / 1000 / maxGW) * (W - L - R);
 
   let s = '';
   /* Compact single-row legend */
   const leg = [
-    [C_DC, `Confirmed DC (${gw(dcMW)} GW)`, false],
-    [C_UNQ, `Unstated MW (${gw(unqMW)} GW)`, false],
+    [C_DC, `Confirmed DC (${gw(dcMW)} GWp)`, false],
+    [C_UNQ, `DC/AC unspecified (${gw(unqMW)} GW)`, false],
     [C_EST, `Estimated (${gw(estMW)} GW)`, false],
-    [C_AC, `Confirmed AC (${gw(acMW)} GW)`, false],
+    [C_AC, `Confirmed AC (${gw(acMW)} GWac)`, false],
     ['#64748b', 'DC uplift', true],
   ];
   let lx = L;
@@ -2050,7 +2076,7 @@ function dcAcScenarioChart(ilr = 1.25) {
     s += `<line x1="${gx}" x2="${gx}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>`;
     s += `<text x="${gx}" y="${H - B + 17}" text-anchor="middle">${g}</text>`;
   }
-  s += `<text x="${W - R + 12}" y="${H - B + 17}">GW</text>`;
+  s += `<text x="${W - R + 12}" y="${H - B + 17}">GWp</text>`;
 
   /* Rows */
   rows.forEach((row, i) => {
@@ -2071,15 +2097,10 @@ function dcAcScenarioChart(ilr = 1.25) {
       cur += seg.mw;
     });
 
-    const delta = row.uplift > 0 ? `<tspan dx="6" style="fill:#b45309;font-weight:500;font-size:11px">+${nf0.format(row.uplift)} MW</tspan>` : '';
-    s += `<text x="${W - R + 12}" y="${cy + 4}" style="fill:var(--text);font-weight:600;font-size:12px">${gw(row.tot)} GW${delta}</text>`;
+    s += `<text x="${W - R + 12}" y="${cy + 4}" style="fill:var(--text);font-weight:600;font-size:12px">${gw(row.tot)} ${row.unit}</text>`;
   });
 
-  /* Baseline dashed reference line */
-  const xb = X(baseMW).toFixed(1);
-  s += `<line x1="${xb}" x2="${xb}" y1="${T - 3}" y2="${H - B + 2}" stroke="var(--text)" stroke-opacity=".35" stroke-dasharray="3 3" stroke-width="1.2" pointer-events="none"/>`;
-
-  el.innerHTML = svgEl(W, H, s, 'Reported capacity basis versus DC-adjusted global total');
+  el.innerHTML = svgEl(W, H, s, 'DC-adjusted global capacity breakdown');
   setTxt('#dcAcNote', 'Hover any segment for how each component is estimated and adjusted to DC-equivalent.');
 }
 
@@ -2382,11 +2403,12 @@ const waterSizeCol = ha => scaleColor((Math.log10(Math.max(ha, 2)) - Math.log10(
 
 function momentumQuadrantChart(sinceYear = 2023) {
   const el = $('#chartMomentumQuad'); if (!el) return;
+  const dc = S.some(s => s.dc != null), capTxt = dc ? fmtCapDc : fmtCap;
 
   const byC = new Map();
   S.forEach(s => {
     if (!byC.has(s.cn)) byC.set(s.cn, { cn: s.cn, rg: s.rg, cap: 0, capRecent: 0, n: 0, lakes: new Map() });
-    const c = byC.get(s.cn), mw = capOf(s) || 0;
+    const c = byC.get(s.cn), mw = dcCapOf(s) || 0;
     c.cap += mw; c.n++;
     if (s.by != null && s.by >= sinceYear) c.capRecent += mw;
     if (s.cl === 'lake_or_reservoir' && s.wu && validCoverage(s)) {
@@ -2436,7 +2458,7 @@ function momentumQuadrantChart(sinceYear = 2023) {
   const lblReq = [];
   items.forEach((c, i) => {
     const x = X(c.pctRecent), y = Y(c.medCov), r = clamp(4.5 + Math.sqrt(c.cap / maxCap) * 23, 4.5, 27.5);
-    const tip = `${c.cn}: ${fmtCap(c.cap)} (${c.n} systems)\nAdded since ${sinceYear}: ${Math.round(c.pctRecent)}%\nMedian water coverage: ${c.medCov.toFixed(0)}%`;
+    const tip = `${c.cn}: ${capTxt(c.cap)} (${c.n} systems)\nAdded since ${sinceYear}: ${Math.round(c.pctRecent)}%\nMedian water coverage: ${c.medCov.toFixed(0)}%`;
     s += `<circle class="nav-country" data-c="${esc(c.cn)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${BLUE}" fill-opacity="${i < 10 ? .56 : .34}" stroke="${BLUE}" stroke-opacity=".85" stroke-width="1"><title>${esc(tip)}</title></circle>`;
     lblReq.push({ text: shortCountry(c.cn), x, y, r: r + 1.5, pref: PREF[c.cn] || null });
   });
@@ -2448,7 +2470,7 @@ function momentumQuadrantChart(sinceYear = 2023) {
   s += `<text x="13" y="${(T + H - B) / 2}" transform="rotate(-90 13 ${(T + H - B) / 2})" text-anchor="middle">Median water coverage</text>`;
 
   el.innerHTML = svgEl(W, H, s, `Market growth since ${sinceYear} versus median water coverage by country`);
-  $('#quadNote').textContent = `Bubble size = total capacity. ${items.length} countries with ≥10 systems. Click a bubble to filter the map.`;
+  $('#quadNote').textContent = `Bubble size = total ${dc ? 'DC-equivalent ' : ''}capacity. ${items.length} countries with ≥10 systems. Click a bubble to filter the map.`;
   el.onclick = e => { const c = e.target.closest('.nav-country'); if (c) goCountry(c.dataset.c); };
 }
 
@@ -2461,13 +2483,14 @@ function countryTimelineChart(cn) {
   const host = $('#timeline'), tip = $('#timelineTip');
   const P = (META.timeline || []).map(t => t.period);
   if (!host || !P.length) return;
+  const dc = S.some(s => s.dc != null), capTxt = dc ? fmtCapDc : fmtCap;   // DC-equivalent capacity where the data carries it
   const n = P.length, idx = new Map(P.map((p, i) => [p, i]));
   const addT = new Array(n).fill(0), addR = new Array(n).fill(0), addN = new Array(n).fill(0);
   S.forEach(s => {
-    if (s.cn !== cn || !s.bh) return;
-    const i = idx.has(s.bh) ? idx.get(s.bh) : (s.bh < P[0] ? 0 : n - 1);
-    addT[i] += capOf(s) || 0; addN[i]++;
-    if (s.cap != null) addR[i] += s.cap;
+    if (s.cn !== cn) return;
+    const i = !s.bh ? n - 1 : (idx.has(s.bh) ? idx.get(s.bh) : (s.bh < P[0] ? 0 : n - 1));
+    addT[i] += dcCapOf(s) || 0; addN[i]++;
+    if (s.cap != null) addR[i] += dcCapOf(s) || 0;
   });
   const tot = [], rec = [], sys = [];
   for (let i = 0, a = 0, b = 0, c = 0; i < n; i++) { a += addT[i]; b += addR[i]; c += addN[i]; tot.push(a); rec.push(b); sys.push(c); }
@@ -2489,7 +2512,7 @@ function countryTimelineChart(cn) {
   s += `<circle class="ct-dot-rec" r="3.5" fill="#ffffff" stroke="#c96a1b" stroke-width="1.8" visibility="hidden" pointer-events="none"/>`;
   const bw = (W - L - R) / n;
   P.forEach((p, i) => s += `<rect class="tl-hit" data-i="${i}" x="${(X(i) - bw / 2).toFixed(1)}" y="${Tp}" width="${bw.toFixed(1)}" height="${H - Tp - B}" fill="transparent"/>`);
-  s += `<text x="${L - 8}" y="${Tp - 14}" text-anchor="end">${useGW ? 'GW' : 'MW'}</text><text x="${X(n - 1)}" y="${Y(tot[n - 1]) - 12}" text-anchor="end" style="fill:var(--text);font-weight:600">${fmtCap(tot[n - 1])}</text>`;
+  s += `<text x="${L - 8}" y="${Tp - 14}" text-anchor="end">${useGW ? (dc ? 'GWp' : 'GW') : (dc ? 'MWp' : 'MW')}</text><text x="${X(n - 1)}" y="${Y(tot[n - 1]) - 12}" text-anchor="end" style="fill:var(--text);font-weight:600">${capTxt(tot[n - 1])}</text>`;
   s += `<g transform="translate(${L + 8},${Tp - 22})"><circle r="4.5" cx="5" cy="0" fill="#c96a1b"/><text x="15" y="4">Recorded capacity</text><circle r="4.5" cx="144" cy="0" fill="#1d6fa5"/><text x="154" y="4">Estimated capacity</text></g>`;
   host.innerHTML = svgEl(W, H, s, `Cumulative floating PV capacity in ${cn}`);
 
@@ -2503,23 +2526,24 @@ function countryTimelineChart(cn) {
     cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); cur.setAttribute('visibility', 'visible');
     dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(tot[i])); dot.setAttribute('visibility', 'visible');
     dRec.setAttribute('cx', X(i)); dRec.setAttribute('cy', Y(rec[i])); dRec.setAttribute('visibility', 'visible');
-    tip.innerHTML = `<b>${fmtHalf(P[i])}</b><span>Total: <strong>${fmtCap(tot[i])}</strong></span><span>Recorded: <em>${fmtCap(rec[i])}</em></span><span>${nf0.format(sys[i])} systems complete</span>`;
+    tip.innerHTML = `<b>${fmtHalf(P[i])}</b><span>Total: <strong>${capTxt(tot[i])}</strong></span><span>Recorded: <em>${capTxt(rec[i])}</em></span><span>${nf0.format(sys[i])} systems complete</span>`;
     tip.hidden = false;
     const box = host.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
     tip.style.left = clamp(x + 14, 6, Math.max(6, box.width - tip.offsetWidth - 6)) + 'px';
     tip.style.top = clamp(y - tip.offsetHeight - 10, 6, Math.max(6, box.height - tip.offsetHeight - 6)) + 'px';
   };
-  $('#timelineTitle').textContent = `Cumulative capacity, ${fmtHalf(P[0])} – ${fmtHalf(P[n - 1])}`;
-  $('#timelineNote').textContent = `${cn} · ${nf0.format(sys[n - 1])} systems · ${fmtCap(tot[n - 1])} (${fmtCap(rec[n - 1])} labeled)`;
+  $('#timelineTitle').textContent = `Cumulative ${dc ? 'DC-equivalent ' : ''}capacity, ${fmtHalf(P[0])} – ${fmtHalf(P[n - 1])}`;
+  $('#timelineNote').textContent = `${cn} · ${nf0.format(sys[n - 1])} systems · ${capTxt(tot[n - 1])} (${capTxt(rec[n - 1])} recorded)`;
 }
 function initCountryTimeline() {
   const seg = $('#tlScopeSeg'), sel = $('#countryTimelineSel');
   if (!seg || !sel) return;
   const tot = new Map();
-  S.forEach(s => { if (s.bh) tot.set(s.cn, (tot.get(s.cn) || 0) + (capOf(s) || 0)); });
+  const capTxt = S.some(s => s.dc != null) ? fmtCapDc : fmtCap;     // DC-equivalent capacity where the data carries it
+  S.forEach(s => { tot.set(s.cn, (tot.get(s.cn) || 0) + (dcCapOf(s) || 0)); });
   const list = [...tot].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   if (!list.length) return;
-  sel.innerHTML = list.map(([c, v]) => `<option value="${esc(c)}">${esc(c)} · ${fmtCap(v)}</option>`).join('');
+  sel.innerHTML = list.map(([c, v]) => `<option value="${esc(c)}">${esc(c)} · ${capTxt(v)}</option>`).join('');
   sel.value = list[0][0];
 
   let scope = 'global';
@@ -2665,5 +2689,5 @@ requestAnimationFrame(() => homeView(true));
   });
 })();
 
-window.FPVApp = { map, select, F, applyFilters, setBase, openTimelineSystem, tsState, get selected() { return selected; } };
+window.FPVApp = { map, select, F, applyFilters, setBase, setPolygons, get showPolygons() { return showPolygons; }, openTimelineSystem, tsState, get selected() { return selected; } };
 })();

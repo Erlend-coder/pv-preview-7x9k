@@ -19,6 +19,13 @@ Capacity per system:
               takes the higher of its own tag and the sum of the floaters' tags)
   estimated   no tag: footprint area x power density of the tagged systems of the same region and size, and
               of the same build year where Sentinel-2 gave one (timing notebook); the snapshot density where not
+
+DC-equivalent capacity per system (dc), at the DEFAULT_ILR DC/AC ratio (model and scenario totals: dcAc in the statistics):
+  tagged DC               as recorded
+  tagged AC               scaled by the ratio
+  tagged, no DC/AC unit   the likely-AC share of the system scaled by the ratio
+  estimated               footprint area x the DC-only density model (trained on the confirmed-DC plants)
+  The timeline, the annual series and the regional totals carry the matching dc_equivalent figures.
 """
 import argparse
 import collections
@@ -32,7 +39,7 @@ import re
 import statistics
 
 ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOT = 'v11 • quarterly Sentinel-2 + Sentinel-1 timing (2 Dec 2026)'
+SNAPSHOT = 'v12 • quarterly Sentinel-2 + Sentinel-1 timing (5 Dec 2026)'
 NAMES = {'Iran, Islamic Republic of': 'Iran', 'Korea, Republic of': 'South Korea',
          'Palestine, State of': 'Palestine', 'Russian Federation': 'Russia',
          'Syrian Arab Republic': 'Syria', 'Taiwan, Province of China': 'Taiwan',
@@ -52,12 +59,14 @@ COLS = [('site_id', 'id'), ('osm_url', 'osm'), ('name', 'name'), ('operator', 'o
         ('match_stage', 'st'), ('host_water_outline_included', 'wg'),
         ('ocean_share_pct', 'osh'), ('distance_to_shore_m', 'sh'), ('shore_label', 'sl'),
         ('nearest_mapped_water_m', 'nw'), ('nearest_mapped_water_name', 'nwn'),
-        ('nearest_mapped_water_kind', 'nwk'), ('unmatched_reason', 'why')]
+        ('nearest_mapped_water_kind', 'nwk'), ('unmatched_reason', 'why'),
+        ('dc_equivalent_capacity_mw', 'dc')]
 # Display-only water outline simplification (downloads keep the full source geometry).
 SMALL_WATER_M2 = 1e6     # water bodies under 1 km2: no simplification
 COORD_DP = 6             # about 0.1 m
 CAPACITY_KEYS = ('plant:output:electricity', 'generator:output:electricity', 'capacity:electricity', 'capacity')
 AREA_TOL_HA = 5e-3        # small tolerance for minor OSM geometry edits between runs
+DEFAULT_ILR = 1.25        # DC/AC ratio of the per-system DC-equivalent capacity and of the series derived from it
 
 
 def number(value):
@@ -210,6 +219,29 @@ def FOOTPRINT_OF(source):
         if str(source).startswith(key):
             return label
     return 'generator polygon'
+
+
+def quarterly_series(q_path, ids):
+    """The timing notebook's quarterly table for the systems in `ids`: its period labels, and per system the S1
+    usability flag and the detected FPV area, the S2 and S1 detections and the observations per quarter."""
+    if not q_path.exists():
+        return [], {}
+    out = {}
+    with q_path.open(encoding='utf-8-sig', newline='') as f:
+        reader = csv.DictReader(f)
+        periods = [c.removeprefix('f_') for c in reader.fieldnames if c.startswith('f_')]
+        for r in reader:
+            sid = r['site_id']
+            if sid not in ids:
+                continue
+            out[sid] = {
+                'u': int(r['s1_usable']),
+                'f': [int(r[f'f_{p}']) for p in periods],
+                's2': [int(r[f's2_{p}']) for p in periods],
+                's1': [int(r[f's1_{p}']) for p in periods],
+                'obs': [int(r[f'obs_{p}']) for p in periods],
+            }
+    return periods, out
 
 
 def build(matches_path, water_path, source=ROOT / 'source'):
@@ -462,6 +494,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             unspec_sys_list.append(s)
 
     dc_train = [s for s in dc_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0]
+    dc_total_mw = dc_tag_total_mw = None
     if len(dc_train) >= 15 and unspec_sys_list:
         dc_trend, dc_scale, dc_pred_d = _fit_dc_huber(dc_train)
         # 5-fold x 10-repeat CV on confirmed DC plants
@@ -487,7 +520,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         sigma = max(0.08, 1.4826 * statistics.median(abs(r - med) for r in tr_logres))
 
         unspec_ok = [
-            (s['cap'], math.log(s['den'] / dc_pred_d(s)))
+            (s, math.log(s['den'] / dc_pred_d(s)))
             for s in unspec_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0
         ]
         est_dc_mw = math.fsum(s['a'] * dc_pred_d(s) for s in estimated)
@@ -503,6 +536,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         dc_only_ci90 = [round(sims[int(0.05 * len(sims))], 1), round(sims[int(0.95 * len(sims))], 1)]
 
         by_ilr = {}
+        p_ac_default, likely_ac_default = {}, 0.0
         for ilr in (1.15, 1.20, 1.25, 1.30):
             shift = math.log(ilr)
             pi_ac = 0.5
@@ -514,7 +548,10 @@ def build(matches_path, water_path, source=ROOT / 'source'):
                     lac = pi_ac * math.exp(-0.5 * ((df + shift) / sigma) ** 2)
                     p_ac.append(lac / (ldc + lac) if (ldc + lac) > 0 else 0.0)
                 pi_ac = sum(p_ac) / len(p_ac)
-            likely_ac_mw = math.fsum(p_ac[i] * unspec_ok[i][0] for i in range(len(unspec_ok)))
+            likely_ac_mw = math.fsum(p_ac[i] * unspec_ok[i][0]['cap'] for i in range(len(unspec_ok)))
+            if abs(ilr - DEFAULT_ILR) < 1e-9:          # the ratio of the per-system values
+                p_ac_default = {u['id']: p for (u, _), p in zip(unspec_ok, p_ac)}
+                likely_ac_default = likely_ac_mw
             by_ilr[f'{ilr:.2f}'] = {
                 'piAcPct': round(100.0 * pi_ac, 1),
                 'likelyAcN': sum(p >= 0.5 for p in p_ac),
@@ -537,6 +574,24 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             },
             'byIlr': by_ilr,
         }
+        # DC-equivalent capacity per system at the default ratio (see the module docstring)
+        for s in dc_sys_list:
+            s['dc'] = s['cap']
+        for s in ac_sys_list:
+            s['dc'] = round(s['cap'] * DEFAULT_ILR, 4)
+        for s in unspec_sys_list:
+            s['dc'] = round(s['cap'] * (1.0 + p_ac_default.get(s['id'], 0.0) * (DEFAULT_ILR - 1.0)), 4)
+        for s in estimated:
+            s['dc'] = round(s['a'] * dc_pred_d(s), 4)
+        dc_total_mw = math.fsum(s['dc'] for s in systems if 'dc' in s)
+        dc_tag_total_mw = math.fsum(s['dc'] for s in tagged)
+        expected = (base_tot_mw + (ac_mw + likely_ac_default) * (DEFAULT_ILR - 1.0)
+                    + est_dc_mw - dc_ac['estimated']['mw'])
+        if abs(dc_total_mw - expected) > 1e-2:      # the per-system values are rounded to 4 decimals
+            raise ValueError(f'The DC-equivalent capacity per system adds up to {dc_total_mw:.3f} MW, '
+                             f'not to the DC-adjusted total {expected:.3f} MW')
+        dc_ac.update({'defaultIlr': DEFAULT_ILR, 'dcEquivalentMW': round(dc_total_mw, 3),
+                      'dcEquivalentTagMW': round(dc_tag_total_mw, 3)})
     for s in tagged:
         if s['id'] in timing and abs(s['cap'] - number(timing[s['id']]['capacity_mw_build_year'])) > 1e-9:
             raise ValueError(f"{s['id']}: tagged capacity differs between the capacity table and the timing notebook")
@@ -546,16 +601,77 @@ def build(matches_path, water_path, source=ROOT / 'source'):
     order = sorted({s['rg'] for s in systems}, key=lambda r: -math.fsum(s.get('cap', 0) + s.get('est', 0) for s in systems if s['rg'] == r))
     for r in order:
         rows = [s for s in systems if s['rg'] == r]
-        regions.append({'r': r, 'n': len(rows), 'tagN': sum(s.get('cap') is not None for s in rows),
-                        'tagMW': math.fsum(s.get('cap', 0) for s in rows), 'estN': sum(s.get('est') is not None for s in rows),
-                        'estMW': math.fsum(s.get('est', 0) for s in rows)})
+        region = {'r': r, 'n': len(rows), 'tagN': sum(s.get('cap') is not None for s in rows),
+                  'tagMW': math.fsum(s.get('cap', 0) for s in rows), 'estN': sum(s.get('est') is not None for s in rows),
+                  'estMW': math.fsum(s.get('est', 0) for s in rows)}
+        if dc_total_mw is not None:
+            region.update({'dcTagMW': math.fsum(s['dc'] for s in rows if s.get('cap') is not None),
+                           'dcEstMW': math.fsum(s['dc'] for s in rows if s.get('est') is not None)})
+        regions.append(region)
     timeline = [dict(t) for t in nb['timeline']]
+    periods = [t['period'] for t in timeline]
+    # The timing notebook's quarterly table: the S1 + S2 series behind data/timeseries.js, and the detected area
+    # per quarter that decides when a system's DC uplift enters the DC-equivalent timeline
+    q_path = source / 'fpv_quarterly_clean.csv'
+    q_periods, ts_by_id = quarterly_series(q_path, geoms)
+    annual = [dict(a) for a in nb['annual']]
+    if timeline and dc_total_mw is not None:
+        # DC-equivalent timeline: the notebook's as-reported curve plus the DC uplift of every system, counted with the
+        # exact same monotonic footprint share as prepare_v6_timing.py (nothing before build_start, running max of
+        # detected area / reference area while under construction, 1.0 from build_end on; undated in the final period).
+        idx = {p: i for i, p in enumerate(periods)}
+        up_all, up_tag = [0.0] * len(timeline), [0.0] * len(timeline)
+        for s in systems:
+            if 'dc' not in s:
+                continue
+            uplift = s['dc'] - (s.get('cap', 0) + s.get('est', 0))
+            if not s.get('bh') or s['bh'] not in idx:
+                up_all[-1] += uplift
+                if s.get('cap') is not None:
+                    up_tag[-1] += uplift
+                continue
+            complete = idx[s['bh']]
+            start = min(complete, idx[s['bs']]) if s.get('bs') in idx else 0
+            built = ts_by_id.get(s['id'], {}).get('f')
+            fp = s['a'] * 1e4
+            ref = fp
+            if built:
+                pos = [v for v in built if v > 0]
+                if pos:
+                    if 0 < fp < 2500.0:
+                        top4 = statistics.median(pos)
+                    else:
+                        top4 = max(statistics.median(sorted(pos)[-min(4, len(pos)):]), max(built[-min(3, len(built)):]))
+                    ref = min(fp, top4) if fp > 0 else top4
+            run_max = 0.0
+            for i in range(start, len(timeline)):
+                if i >= complete:
+                    share = 1.0
+                elif not built or ref <= 0:
+                    share = 0.0
+                else:
+                    run_max = max(run_max, min(1.0, max(0.0, built[i] / ref)))
+                    share = run_max
+                up_all[i] += share * uplift
+                if s.get('cap') is not None:
+                    up_tag[i] += share * uplift
+        for t, u_all, u_tag in zip(timeline, up_all, up_tag):
+            t['dc_mw'] = round(t['capacity_mw'] + u_all, 3)
+            t['dc_tagged_mw'] = round(t['tagged_mw'] + u_tag, 3)
     if timeline:
         # Include undated verified systems (recent additions & small/undetected arrays) in the final period
         timeline[-1]['capacity_mw'] = round(math.fsum(s['cap'] for s in tagged) + math.fsum(s['est'] for s in estimated), 2)
         timeline[-1]['tagged_mw'] = round(math.fsum(s['cap'] for s in tagged), 2)
         timeline[-1]['systems_complete'] = len(systems)
         timeline[-1]['systems_under_construction'] = 0
+        if dc_total_mw is not None:
+            timeline[-1].update({'dc_mw': round(dc_total_mw, 2), 'dc_tagged_mw': round(dc_tag_total_mw, 2)})
+            if any(b['dc_mw'] < a['dc_mw'] - 1e-6 for a, b in zip(timeline, timeline[1:])):
+                raise ValueError('The DC-equivalent capacity timeline must be monotonic')
+            for a in annual:                          # year X = mean of X Q4 and X+1 Q1, as for the reported series
+                ends = [i for i, p in enumerate(periods) if p.startswith(str(a['year']))]
+                if ends and ends[-1] + 1 < len(timeline):
+                    a['inventory_dc_mw'] = round((timeline[ends[-1]]['dc_mw'] + timeline[ends[-1] + 1]['dc_mw']) / 2, 3)
     meta = {'n': len(systems), 'countries': len({s.get('cc') for s in systems}),
             'areaHa': math.fsum(s['a'] for s in systems),
             'capMW': math.fsum(s['cap'] for s in tagged), 'capN': len(tagged),
@@ -590,7 +706,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             'midDropS1N': sum(bool(s.get('dip')) for s in systems),
             's1BridgedN': sum(bool(s.get('s1b')) for s in systems),
             'builtBy': dict(collections.Counter(s['bh'] for s in systems if s.get('bh'))),
-            'timeline': timeline, 'annual': nb['annual'],
+            'timeline': timeline, 'annual': annual,
             'capacity': {'interval90MW': nb['interval90_mw'], 'neverDetectedN': nb['never_detected']['n'],
                          'settings': nb['settings'], 'modelBuildYear': nb['model_build_year'],
                          'heldOut': nb['held_out'][0], 'densityByBuildYear': nb['density_by_build_year'],
@@ -606,23 +722,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         (data / filename).write_text(''.join(f'window.{k}={encode(v)};\n' for k, v in variables.items()), encoding='utf8')
 
     # Lazy-loaded quarterly S2 + S1 time series per system (data/timeseries.js + downloadable CSV)
-    q_path = source / 'fpv_quarterly_clean.csv'
     if q_path.exists():
-        ts_by_id = {}
-        with q_path.open(encoding='utf-8-sig', newline='') as f:
-            reader = csv.DictReader(f)
-            q_periods = [c.removeprefix('f_') for c in reader.fieldnames if c.startswith('f_')]
-            for r in reader:
-                sid = r['site_id']
-                if sid not in geoms:
-                    continue
-                ts_by_id[sid] = {
-                    'u': int(r['s1_usable']),
-                    'f': [int(r[f'f_{p}']) for p in q_periods],
-                    's2': [int(r[f's2_{p}']) for p in q_periods],
-                    's1': [int(r[f's1_{p}']) for p in q_periods],
-                    'obs': [int(r[f'obs_{p}']) for p in q_periods],
-                }
         (data / 'timeseries.js').write_text(
             f'window.FPV_TS={encode({"periods": q_periods, "byId": ts_by_id})};\n', encoding='utf8'
         )
@@ -643,9 +743,11 @@ def build(matches_path, water_path, source=ROOT / 'source'):
     (dl / 'statistics.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf8')
     with (dl / 'fpv_capacity_timeline.csv').open('w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
-        w.writerow(['period', 'capacity_mw', 'tagged_mw', 'estimated_mw', 'systems_complete', 'systems_under_construction'])
+        dc_cols = [('dc_equivalent_mw', 'dc_mw'), ('dc_equivalent_tagged_mw', 'dc_tagged_mw')] if timeline and 'dc_mw' in timeline[-1] else []
+        w.writerow(['period', 'capacity_mw', 'tagged_mw', 'estimated_mw', 'systems_complete',
+                    'systems_under_construction'] + [name for name, _ in dc_cols])
         w.writerows([[t['period'], t['capacity_mw'], t['tagged_mw'], round(t['capacity_mw'] - t['tagged_mw'], 5),
-                      t['systems_complete'], t['systems_under_construction']] for t in timeline])
+                      t['systems_complete'], t['systems_under_construction']] + [t[key] for _, key in dc_cols] for t in timeline])
     print(json.dumps(meta, ensure_ascii=False, indent=2))
     return meta
 

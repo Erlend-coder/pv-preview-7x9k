@@ -131,6 +131,12 @@
         </div>
 
         <div class="map-ctl">
+          <button type="button" class="map-poly-btn on" id="polyToggle" hidden aria-pressed="true" aria-label="Hide polygons" title="Hide polygons">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <path d="M4 7l6-3 7 3 3 7-5 6-8-2-3-7z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/>
+              <path class="poly-slash" d="M4 20L20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
           <div class="zoom">
             <button type="button" id="zin" aria-label="Zoom in">+</button>
             <button type="button" id="zout" aria-label="Zoom out">−</button>
@@ -175,7 +181,7 @@
       <div class="card-head">
         <h3>Annual additions by region</h3>
         <div class="seg seg-sm" role="group" aria-label="Installations metric" id="byMetricSeg">
-          <button type="button" data-v="mw" class="on">MW</button><button type="button" data-v="n">Systems</button>
+          <button type="button" data-v="mw" class="on">MWp</button><button type="button" data-v="n">Systems</button>
         </div>
       </div>
       <p class="cap" id="buildYearNote"></p>
@@ -372,7 +378,7 @@
       <div class="accordion-body">
         <ul class="tick">
           <li><b>Water coverage</b> — combined floating array area divided by host water-body area (merged where reservoirs span multiple polygons). Sea sites show distance to shore instead.</li>
-          <li><b>Capacity</b> — recorded nameplate capacity where available (<span id="recordedN"></span> systems), or estimated from array area and comparable regional, size, and vintage power density (<span id="estimatedN2"></span> systems; 90% total interval <span id="intervalText"></span>).</li>
+          <li><b>Capacity</b> — recorded nameplate capacity where available (<span id="recordedN"></span> systems), or estimated from array area and comparable regional, size, and vintage power density (<span id="estimatedN2"></span> systems; <span id="intervalText"></span>).</li>
           <li><b>Power density</b> — nameplate capacity per hectare of array footprint, averaging ~1 MW/ha and rising over time (<span id="densityText"></span>).</li>
           <li><b>Build date</b> — <span id="builtText"></span></li>
         </ul>
