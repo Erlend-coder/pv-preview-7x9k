@@ -1527,9 +1527,9 @@ function timelineChart() {
   const isQ = T[0].period.includes('Q'), unit = isQ ? 'quarter' : 'half-year';
   const n = T.length, W = 900, H = 310, L = 52, R = 24, Tp = 34, B = 34;
   /* DC-equivalent capacity in peak watts where the data carries it: SERIS reports GWp, so that is the series it is
-     compared with, and the one the headline shows. The as-reported curve stays as a reference. */
+     compared with, and the one the headline shows. */
   const dc = T.every(t => Number.isFinite(t.dc_mw)), capTxt = dc ? fmtCapDc : fmtCap;
-  const tot = T.map(t => dc ? t.dc_mw : t.capacity_mw), tag = T.map(t => dc ? t.dc_tagged_mw : t.tagged_mw), rep = T.map(t => t.capacity_mw);
+  const tot = T.map(t => dc ? t.dc_mw : t.capacity_mw), tag = T.map(t => dc ? t.dc_tagged_mw : t.tagged_mw);
   const maxSeris = Math.max(0, ...A.map(a => a.seris_mw || 0));
   const ymax = Math.ceil(Math.max(...tot, maxSeris) / 1000 / 2) * 2;
   const X = i => L + (i + .5) / n * (W - L - R), Y = v => Tp + (1 - v / 1000 / ymax) * (H - Tp - B);
@@ -1540,7 +1540,6 @@ function timelineChart() {
   const base = `L${X(n - 1).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z`;
   s += `<path d="${top(tot)}${base}" fill="url(#tl-est)"/><path d="${top(tot)}" fill="none" stroke="#1d6fa5" stroke-width="2"/>`;
   s += `<path d="${top(tag)}${base}" fill="url(#tl-tag)"/><path d="${top(tag)}" fill="none" stroke="#c96a1b" stroke-width="2"/>`;
-  if (dc) s += `<path d="${top(rep)}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3" pointer-events="none"/>`;
   s += `<line class="tl-cursor" x1="0" x2="0" y1="${Tp}" y2="${H - B}" stroke="#94a3b8" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/>`;
   s += `<circle class="tl-dot-tot" r="4" fill="#ffffff" stroke="#1d6fa5" stroke-width="2" visibility="hidden" pointer-events="none"/>`;
   s += `<circle class="tl-dot-rec" r="3.5" fill="#ffffff" stroke="#c96a1b" stroke-width="1.8" visibility="hidden" pointer-events="none"/>`;
@@ -1556,17 +1555,14 @@ function timelineChart() {
     return [X(idx + .5), Y(a.seris_mw), a.seris_mw, a.year, dc ? (a.inventory_dc_mw ?? a.inventory_mw) : a.inventory_mw];
   }).filter(Boolean);
   if (serPts.length) {
-    s += `<path d="${serPts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('')}" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-dasharray="4 4" opacity=".75" pointer-events="none"/>`;
     serPts.forEach((q, si) => {
       s += `<rect class="tl-hit" data-kind="s" data-i="${si}" x="${(q[0] - 5).toFixed(1)}" y="${(q[1] - 5).toFixed(1)}" width="10" height="10" rx="1.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" style="cursor:pointer"/>`;
     });
   }
 
   s += `<text x="${L - 8}" y="${Tp - 14}" text-anchor="end">${dc ? 'GWp' : 'GW'}</text><text x="${X(n - 1)}" y="${Y(tot[n - 1]) - 12}" text-anchor="end" style="fill:var(--text);font-weight:600">${capTxt(tot[n - 1])}</text>`;
-  const serisX = dc ? 400 : 292;
   s += `<g transform="translate(${L + 8},${Tp - 22})"><circle r="4.5" cx="5" cy="0" fill="#c96a1b"/><text x="15" y="4">Recorded capacity</text><circle r="4.5" cx="144" cy="0" fill="#1d6fa5"/><text x="154" y="4">Estimated capacity</text>` +
-    (dc ? `<line x1="290" x2="302" y1="0" y2="0" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/><text x="308" y="4">As reported</text>` : '') +
-    (serPts.length ? `<rect x="${serisX}" y="-4" width="8" height="8" rx="1.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/><text x="${serisX + 14}" y="4">SERIS private database</text>` : '') + `</g>`;
+    (serPts.length ? `<rect x="292" y="-4" width="8" height="8" rx="1.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/><text x="306" y="4">SERIS private database</text>` : '') + `</g>`;
   const host = $('#timeline'), tip = $('#timelineTip');
   host.innerHTML = svgEl(W, H, s, `${dc ? 'DC-equivalent installed' : 'Installed'} floating PV capacity per ${unit} alongside SERIS private database`);
   if (tip) {
@@ -1588,8 +1584,7 @@ function timelineChart() {
         cur && (cur.setAttribute('x1', X(idx)), cur.setAttribute('x2', X(idx)), cur.setAttribute('visibility', 'visible'));
         dTot && (dTot.setAttribute('cx', X(idx)), dTot.setAttribute('cy', Y(tot[idx])), dTot.setAttribute('visibility', 'visible'));
         dRec && (dRec.setAttribute('cx', X(idx)), dRec.setAttribute('cy', Y(tag[idx])), dRec.setAttribute('visibility', 'visible'));
-        tip.innerHTML = `<b>${fmtHalf(t.period)}</b><span>Total: <strong>${capTxt(tot[idx])}</strong></span><span>Recorded: <em>${capTxt(tag[idx])}</em></span>` +
-          (dc ? `<span>As reported: <em>${fmtCap(t.capacity_mw)}</em></span>` : '') + `<span>${nf0.format(t.systems_complete)} systems complete</span>`;
+        tip.innerHTML = `<b>${fmtHalf(t.period)}</b><span>Total: <strong>${capTxt(tot[idx])}</strong></span><span>Recorded: <em>${capTxt(tag[idx])}</em></span><span>${nf0.format(t.systems_complete)} systems complete</span>`;
       } else {
         hideCur();
         const q = serPts[idx];
@@ -1608,7 +1603,7 @@ function timelineChart() {
   $('#timelineTitle').textContent = `Cumulative ${dc ? 'DC-equivalent ' : ''}capacity, ${fmtHalf(first)} – ${fmtHalf(last)}`;
   const ilr = META.dcAc && META.dcAc.defaultIlr;
   $('#timelineNote').textContent = dc && ilr   /* one line: the caption is clipped with an ellipsis */
-    ? `Per ${unit} from satellite detections, DC-equivalent at a ${ilr}× DC/AC ratio (the basis SERIS reports). As reported: ${fmtCap(rep[n - 1])}.`
+    ? `Per ${unit} from satellite detections, DC-equivalent at a ${ilr}× DC/AC ratio (the basis SERIS reports).`
     : `Installed capacity per ${unit} from satellite detections.`;
 }
 
