@@ -132,6 +132,25 @@ assert close(tl[-1]['dc_mw'], dc['dcEquivalentMW'], 0.05) and close(tl[-1]['dc_t
 for a in meta['annual']:                                  # the DC series follows the same year rule
     assert close(a['inventory_dc_mw'], (tl[4 * (a['year'] - 2017) + 3]['dc_mw'] + tl[4 * (a['year'] - 2017) + 4]['dc_mw']) / 2, 1e-3)
 
+# Confidence intervals bracket their point estimates; national timelines are monotonic and sum to the global curve
+rep_ci = meta['capacity']['interval90MW']
+assert rep_ci[0] < meta['capMW'] + meta['estMW'] < rep_ci[1]
+assert dc['interval90MW'][0] < dc['dcEquivalentMW'] < dc['interval90MW'][1]
+dco = dc['model']['dcOnly']
+assert dco['interval90MW'][0] < dco['totalMW'] < dco['interval90MW'][1]
+ct_map = meta['countryTimelines']
+assert set(ct_map) == {s['cn'] for s in S} and len(ct_map) == meta['countries']
+for cn, ct in ct_map.items():
+    assert len(ct['t']) == len(tl) and len(ct['r']) == len(tl) and len(ct['n']) == len(tl)
+    assert all(b >= a - 1e-6 for a, b in zip(ct['t'], ct['t'][1:]))
+    assert all(b >= a - 1e-6 for a, b in zip(ct['r'], ct['r'][1:]))
+for qi, t in enumerate(tl):
+    assert close(math.fsum(ct['t'][qi] for ct in ct_map.values()), t['dc_mw'], 0.5)
+    assert close(math.fsum(ct['r'][qi] for ct in ct_map.values()), t['dc_tagged_mw'], 0.5)
+    assert sum(ct['n'][qi] for ct in ct_map.values()) == t['systems_complete']
+dby = meta['capacity']['densityByBuildYear']
+assert len(dby) >= 8 and sum(r['n'] for r in dby) <= dc['dc']['n']
+
 ts = var('data/timeseries.js', 'FPV_TS')
 assert ts['periods'] == [t['period'] for t in tl]
 assert len(ts['byId']) == len(timing)

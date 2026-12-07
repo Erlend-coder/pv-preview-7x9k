@@ -454,7 +454,7 @@ def main():
                 "seris_mw": seris_mw,
             })
 
-    # 6) Bootstrap 90% CI on total capacity
+    # 6) Bootstrap 90% CI on total capacity (refit model + centered CV residuals)
     cv_pred = []
     n_tr = len(tr_area)
     for seed in range(CV_REPEATS):
@@ -467,6 +467,7 @@ def main():
             p_cv[te_m] = tr_area[te_m] * model_density(m_fit, tr_reg[te_m], tr_area[te_m], tr_year[te_m])
         cv_pred.append(p_cv)
     log_ratio = np.log(tr_mw / np.mean(cv_pred, axis=0))
+    lr_c = log_ratio - np.log(float(np.exp(log_ratio).mean()))
     tagged_mw = float(d_tagged[tagged_mask].sum())
     # Compute 90% CI over all systems with area in cap_table (including newly added untimed systems)
     in_fused = set(d_sites)
@@ -481,9 +482,23 @@ def main():
         if r["site_id"] not in in_fused and to_float(r.get("area_ha"), 0.0) > 0 and not r.get("tagged_mw") and r.get("source") == "estimated from area"
     ], dtype=float)
     all_tagged_mw = tagged_mw + extra_tagged_mw
-    all_un_mw = np.concatenate([d_cap_by[~tagged_mask], extra_un_mw]) if len(extra_un_mw) else d_cap_by[~tagged_mask]
+    un_mask = ~tagged_mask
+    un_reg, un_area, un_year_raw = d_region[un_mask], d_area[un_mask], d_year[un_mask]
     rng = np.random.default_rng(1)
-    sims = [all_tagged_mw + (all_un_mw * np.exp(rng.choice(log_ratio, len(all_un_mw)))).sum() for _ in range(5000)]
+    sims = []
+    for _ in range(1000):
+        b_idx = rng.integers(0, n_tr, size=n_tr)
+        b_reg, b_area, b_year, b_dens, b_mw = tr_reg[b_idx], tr_area[b_idx], tr_year[b_idx], tr_dens[b_idx], tr_mw[b_idx]
+        m_b = fit_density_model(b_reg, b_area, b_year, b_dens, b_mw, True)
+        gmy_b = float(np.average(b_year, weights=b_mw))
+        myr_b = {}
+        for reg in set(b_reg):
+            rm = b_reg == reg
+            myr_b[reg] = float((b_year[rm] * b_mw[rm]).sum() / b_mw[rm].sum())
+        uy_b = np.array([y if np.isfinite(y) else myr_b.get(r, gmy_b) for r, y in zip(un_reg, un_year_raw)], dtype=float)
+        pred_un = un_area * model_density(m_b, un_reg, un_area, uy_b)
+        pred_all_un = np.concatenate([pred_un, extra_un_mw]) if len(extra_un_mw) else pred_un
+        sims.append(all_tagged_mw + float((pred_all_un * np.exp(rng.choice(lr_c, len(pred_all_un)))).sum()))
     ci90 = [round(float(np.percentile(sims, 5)), 1), round(float(np.percentile(sims, 95)), 1)]
 
     # 7) OSM start_date dating check

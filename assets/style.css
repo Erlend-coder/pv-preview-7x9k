@@ -145,10 +145,10 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.015em;margin:
 .section-head{max-width:46em;margin-bottom:20px}
 .section-head h2{font-size:clamp(23px,2.8vw,32px);line-height:1.18}
 .section-head .sub{color:var(--dim);margin:6px 0 0;font-size:14.5px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;box-shadow:0 1px 3px rgba(15,23,42,.04);min-width:0}
 .card h3{font-size:17.5px}
 .card .cap{color:var(--dim);font-size:13px;margin:4px 0 16px}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
 .grid-3{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:16px}
 .span-all{grid-column:1/-1}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -468,6 +468,9 @@ svg.chart text{fill:var(--dim);font-family:var(--mono);font-size:11px}
 .tl-sub-row .cap{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #countryTimelineSel{max-width:240px;flex-shrink:0}
 #countryTimelineSel.is-hidden{visibility:hidden;pointer-events:none}
+#denScopeSeg button{width:76px}
+.den-pill-hit{cursor:pointer}
+#densityYearNote,#buildYearNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #timeline .tl-hit{cursor:crosshair}
 .flt-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--water);margin-left:2px}
 #filterToggle.on{border-color:var(--water);color:var(--water)}

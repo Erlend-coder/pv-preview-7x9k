@@ -67,6 +67,7 @@ COORD_DP = 6             # about 0.1 m
 CAPACITY_KEYS = ('plant:output:electricity', 'generator:output:electricity', 'capacity:electricity', 'capacity')
 AREA_TOL_HA = 5e-3        # small tolerance for minor OSM geometry edits between runs
 DEFAULT_ILR = 1.25        # DC/AC ratio of the per-system DC-equivalent capacity and of the series derived from it
+UNSPEC_UTILITY_MW = 10.0  # split unqualified OSM tags into small (<10 MW) vs utility-scale (>=10 MW) strata for EM
 
 
 def number(value):
@@ -519,8 +520,31 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         med = statistics.median(tr_logres)
         sigma = max(0.08, 1.4826 * statistics.median(abs(r - med) for r in tr_logres))
 
+        def _run_stratified_em(pairs, sig, ilr_val, iters=80):
+            shift = math.log(ilr_val)
+            p_map = {}
+            strata = (
+                [x for x in pairs if x[0]['cap'] < UNSPEC_UTILITY_MW],
+                [x for x in pairs if x[0]['cap'] >= UNSPEC_UTILITY_MW],
+            )
+            for sub in strata:
+                if not sub:
+                    continue
+                pi_ac = 0.5
+                p_sub = [0.5] * len(sub)
+                for _ in range(iters):
+                    p_sub = []
+                    for _, df in sub:
+                        ldc = (1.0 - pi_ac) * math.exp(-0.5 * (df / sig) ** 2)
+                        lac = pi_ac * math.exp(-0.5 * ((df + shift) / sig) ** 2)
+                        p_sub.append(lac / (ldc + lac) if (ldc + lac) > 0 else 0.0)
+                    pi_ac = sum(p_sub) / len(p_sub)
+                for (u, _), p in zip(sub, p_sub):
+                    p_map[u['id']] = p
+            return p_map
+
         unspec_ok = [
-            (s, math.log(s['den'] / dc_pred_d(s)))
+            (s, math.log(s['den'] / dc_pred_d(s)) - med)
             for s in unspec_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0
         ]
         est_dc_mw = math.fsum(s['a'] * dc_pred_d(s) for s in estimated)
@@ -528,32 +552,46 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         unspec_dc_pred_mw = math.fsum(s['a'] * dc_pred_d(s) for s in unspec_sys_list)
         est_uplift = round(max(0.0, est_dc_mw - dc_ac['estimated']['mw']), 2)
         base_tot_mw = dc_mw + ac_mw + unq_mw + dc_ac['estimated']['mw']
-        non_dc_preds = [s['a'] * dc_pred_d(s) for s in (ac_sys_list + unspec_sys_list + estimated)]
+        non_dc_sys = ac_sys_list + unspec_sys_list + estimated
+        non_dc_preds = [s['a'] * dc_pred_d(s) for s in non_dc_sys]
         dc_only_tot_mw = round(dc_mw + math.fsum(non_dc_preds), 2)
         log_ratios = [math.log(dc_train[i]['cap'] / (cv_sum[i] / 10.0)) for i in range(len(dc_train))]
+        lr_shift = math.log(math.fsum(math.exp(r) for r in log_ratios) / len(log_ratios))
+        log_ratios_c = [r - lr_shift for r in log_ratios]
+        unspec_em_elig = [s for s in unspec_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0]
         rng_ci = random.Random(1)
-        sims = sorted(dc_mw + math.fsum(p * math.exp(rng_ci.choice(log_ratios)) for p in non_dc_preds) for _ in range(2000))
-        dc_only_ci90 = [round(sims[int(0.05 * len(sims))], 1), round(sims[int(0.95 * len(sims))], 1)]
+        sims_hyb, sims_dconly = [], []
+        for _ in range(500):
+            b_tr = [dc_train[rng_ci.randrange(len(dc_train))] for _ in range(len(dc_train))]
+            _, _, pd_b = _fit_dc_huber(b_tr)
+            b_lr = [math.log(s['den'] / pd_b(s)) for s in b_tr]
+            b_med = statistics.median(b_lr)
+            b_sig = max(0.08, 1.4826 * statistics.median(abs(r - b_med) for r in b_lr))
+            un_ok_b = [(s, math.log(s['den'] / pd_b(s)) - b_med) for s in unspec_em_elig]
+            p_b = _run_stratified_em(un_ok_b, b_sig, DEFAULT_ILR, iters=40)
+            un_ac_mw = math.fsum(s['cap'] for s, _ in un_ok_b if rng_ci.random() < p_b[s['id']])
+            est_sim = math.fsum(s['a'] * pd_b(s) * math.exp(rng_ci.choice(log_ratios_c)) for s in estimated)
+            sims_hyb.append(dc_mw + ac_mw * DEFAULT_ILR + unq_mw + un_ac_mw * (DEFAULT_ILR - 1.0) + est_sim)
+            sims_dconly.append(dc_mw + math.fsum(s['a'] * pd_b(s) * math.exp(rng_ci.choice(log_ratios_c)) for s in non_dc_sys))
+        sims_hyb.sort()
+        sims_dconly.sort()
+        dc_equiv_ci90 = [round(sims_hyb[int(0.05 * len(sims_hyb))], 1), round(sims_hyb[int(0.95 * len(sims_hyb))], 1)]
+        dc_only_ci90 = [round(sims_dconly[int(0.05 * len(sims_dconly))], 1), round(sims_dconly[int(0.95 * len(sims_dconly))], 1)]
 
         by_ilr = {}
         p_ac_default, likely_ac_default = {}, 0.0
         for ilr in (1.15, 1.20, 1.25, 1.30):
-            shift = math.log(ilr)
-            pi_ac = 0.5
-            p_ac = [0.5] * len(unspec_ok)
-            for _ in range(80):
-                p_ac = []
-                for _, df in unspec_ok:
-                    ldc = (1.0 - pi_ac) * math.exp(-0.5 * (df / sigma) ** 2)
-                    lac = pi_ac * math.exp(-0.5 * ((df + shift) / sigma) ** 2)
-                    p_ac.append(lac / (ldc + lac) if (ldc + lac) > 0 else 0.0)
-                pi_ac = sum(p_ac) / len(p_ac)
-            likely_ac_mw = math.fsum(p_ac[i] * unspec_ok[i][0]['cap'] for i in range(len(unspec_ok)))
+            p_map = _run_stratified_em(unspec_ok, sigma, ilr, iters=80)
+            p_ac = [p_map[s['id']] for s, _ in unspec_ok]
+            pi_ac = sum(p_ac) / len(p_ac)
+            likely_ac_mw = math.fsum(p_map[s['id']] * s['cap'] for s, _ in unspec_ok)
+            likely_ac_mw_pct = 100.0 * likely_ac_mw / unq_mw if unq_mw else 0.0
             if abs(ilr - DEFAULT_ILR) < 1e-9:          # the ratio of the per-system values
-                p_ac_default = {u['id']: p for (u, _), p in zip(unspec_ok, p_ac)}
+                p_ac_default = p_map
                 likely_ac_default = likely_ac_mw
             by_ilr[f'{ilr:.2f}'] = {
                 'piAcPct': round(100.0 * pi_ac, 1),
+                'likelyAcMwPct': round(likely_ac_mw_pct, 1),
                 'likelyAcN': sum(p >= 0.5 for p in p_ac),
                 'likelyAcMW': round(likely_ac_mw, 2),
                 'acUpliftMW': round(ac_mw * (ilr - 1.0), 2),
@@ -591,7 +629,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             raise ValueError(f'The DC-equivalent capacity per system adds up to {dc_total_mw:.3f} MW, '
                              f'not to the DC-adjusted total {expected:.3f} MW')
         dc_ac.update({'defaultIlr': DEFAULT_ILR, 'dcEquivalentMW': round(dc_total_mw, 3),
-                      'dcEquivalentTagMW': round(dc_tag_total_mw, 3)})
+                      'dcEquivalentTagMW': round(dc_tag_total_mw, 3), 'interval90MW': dc_equiv_ci90})
     for s in tagged:
         if s['id'] in timing and abs(s['cap'] - number(timing[s['id']]['capacity_mw_build_year'])) > 1e-9:
             raise ValueError(f"{s['id']}: tagged capacity differs between the capacity table and the timing notebook")
@@ -615,20 +653,27 @@ def build(matches_path, water_path, source=ROOT / 'source'):
     q_path = source / 'fpv_quarterly_clean.csv'
     q_periods, ts_by_id = quarterly_series(q_path, geoms)
     annual = [dict(a) for a in nb['annual']]
+    country_timelines = {}
     if timeline and dc_total_mw is not None:
         # DC-equivalent timeline: the notebook's as-reported curve plus the DC uplift of every system, counted with the
         # exact same monotonic footprint share as prepare_v6_timing.py (nothing before build_start, running max of
         # detected area / reference area while under construction, 1.0 from build_end on; undated in the final period).
         idx = {p: i for i, p in enumerate(periods)}
         up_all, up_tag = [0.0] * len(timeline), [0.0] * len(timeline)
+        ct_raw = {}
         for s in systems:
             if 'dc' not in s:
                 continue
             uplift = s['dc'] - (s.get('cap', 0) + s.get('est', 0))
+            dc_val = s['dc']
+            ct = ct_raw.setdefault(s['cn'], {'t': [0.0] * len(timeline), 'r': [0.0] * len(timeline), 'n': [0] * len(timeline)})
             if not s.get('bh') or s['bh'] not in idx:
                 up_all[-1] += uplift
+                ct['t'][-1] += dc_val
                 if s.get('cap') is not None:
                     up_tag[-1] += uplift
+                    ct['r'][-1] += dc_val
+                ct['n'][-1] += 1
                 continue
             complete = idx[s['bh']]
             start = min(complete, idx[s['bs']]) if s.get('bs') in idx else 0
@@ -653,11 +698,19 @@ def build(matches_path, water_path, source=ROOT / 'source'):
                     run_max = max(run_max, min(1.0, max(0.0, built[i] / ref)))
                     share = run_max
                 up_all[i] += share * uplift
+                ct['t'][i] += share * dc_val
                 if s.get('cap') is not None:
                     up_tag[i] += share * uplift
+                    ct['r'][i] += share * dc_val
+                if i >= complete:
+                    ct['n'][i] += 1
         for t, u_all, u_tag in zip(timeline, up_all, up_tag):
             t['dc_mw'] = round(t['capacity_mw'] + u_all, 3)
             t['dc_tagged_mw'] = round(t['tagged_mw'] + u_tag, 3)
+        for cn, d in sorted(ct_raw.items()):
+            if any(b < a - 1e-6 for a, b in zip(d['t'], d['t'][1:])) or any(b < a - 1e-6 for a, b in zip(d['r'], d['r'][1:])):
+                raise ValueError(f'Country timeline is not monotonic for {cn}')
+            country_timelines[cn] = {'t': [round(v, 2) for v in d['t']], 'r': [round(v, 2) for v in d['r']], 'n': d['n']}
     if timeline:
         # Include undated verified systems (recent additions & small/undetected arrays) in the final period
         timeline[-1]['capacity_mw'] = round(math.fsum(s['cap'] for s in tagged) + math.fsum(s['est'] for s in estimated), 2)
@@ -668,10 +721,34 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             timeline[-1].update({'dc_mw': round(dc_total_mw, 2), 'dc_tagged_mw': round(dc_tag_total_mw, 2)})
             if any(b['dc_mw'] < a['dc_mw'] - 1e-6 for a, b in zip(timeline, timeline[1:])):
                 raise ValueError('The DC-equivalent capacity timeline must be monotonic')
+            for i, t in enumerate(timeline):
+                ct_tot = math.fsum(d['t'][i] for d in country_timelines.values())
+                ct_tag = math.fsum(d['r'][i] for d in country_timelines.values())
+                ct_n = sum(d['n'][i] for d in country_timelines.values())
+                if abs(ct_tot - t['dc_mw']) > 0.5 or abs(ct_tag - t['dc_tagged_mw']) > 0.5 or ct_n != t['systems_complete']:
+                    raise ValueError(f"Country timelines sum mismatch at {t['period']}: "
+                                     f"tot={ct_tot:.2f} vs {t['dc_mw']:.2f}, tag={ct_tag:.2f} vs {t['dc_tagged_mw']:.2f}, n={ct_n} vs {t['systems_complete']}")
             for a in annual:                          # year X = mean of X Q4 and X+1 Q1, as for the reported series
                 ends = [i for i, p in enumerate(periods) if p.startswith(str(a['year']))]
                 if ends and ends[-1] + 1 < len(timeline):
                     a['inventory_dc_mw'] = round((timeline[ends[-1]]['dc_mw'] + timeline[ends[-1] + 1]['dc_mw']) / 2, 3)
+
+    dc_dated = [s for s in dc_sys_list if s.get('by') is not None and s.get('den') is not None]
+    density_by_year_dc = []
+    for y in sorted({s['by'] for s in dc_dated}):
+        sub_all = [s['den'] for s in dc_dated if s['by'] == y]
+        sub_as = [s['den'] for s in dc_dated if s['by'] == y and s['rg'] == 'Asia']
+        sub_eu = [s['den'] for s in dc_dated if s['by'] == y and s['rg'] == 'Europe']
+        density_by_year_dc.append({
+            'cohort': 'by 2017 or earlier' if y == 2017 else str(y),
+            'year': y,
+            'all_mw_ha': round(statistics.median(sub_all), 2) if sub_all else None,
+            'n': len(sub_all),
+            'asia_mw_ha': round(statistics.median(sub_as), 2) if sub_as else None,
+            'n_asia': len(sub_as),
+            'europe_mw_ha': round(statistics.median(sub_eu), 2) if sub_eu else None,
+            'n_europe': len(sub_eu),
+        })
     meta = {'n': len(systems), 'countries': len({s.get('cc') for s in systems}),
             'areaHa': math.fsum(s['a'] for s in systems),
             'capMW': math.fsum(s['cap'] for s in tagged), 'capN': len(tagged),
@@ -706,10 +783,12 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             'midDropS1N': sum(bool(s.get('dip')) for s in systems),
             's1BridgedN': sum(bool(s.get('s1b')) for s in systems),
             'builtBy': dict(collections.Counter(s['bh'] for s in systems if s.get('bh'))),
-            'timeline': timeline, 'annual': annual,
+            'timeline': timeline, 'countryTimelines': country_timelines, 'annual': annual,
             'capacity': {'interval90MW': nb['interval90_mw'], 'neverDetectedN': nb['never_detected']['n'],
                          'settings': nb['settings'], 'modelBuildYear': nb['model_build_year'],
-                         'heldOut': nb['held_out'][0], 'densityByBuildYear': nb['density_by_build_year'],
+                         'heldOut': nb['held_out'][0],
+                         'densityByBuildYear': density_by_year_dc or nb['density_by_build_year'],
+                         'densityByBuildYearAll': nb['density_by_build_year'],
                          'datingCheck': nb['dating_check_default'], 'notebook': nb['notebook']},
             'sourceSHA256': {'matches': hashlib.sha256(Path(matches_path).read_bytes()).hexdigest(),
                              'waterBodies': hashlib.sha256(Path(water_path).read_bytes()).hexdigest()}}
