@@ -50,6 +50,19 @@ SERIS_CUMULATIVE = {
     2021: 4198.0, 2022: 5756.0, 2023: 7651.0, 2024: 9688.0,
 }
 
+# Manual timing overrides for verified relocations where fixed-polygon satellite timing
+# tracks only the destination pond rather than the original commissioning site.
+TIMING_OVERRIDES = {
+    "way_1512086067": {
+        "build_start": "2018Q4",
+        "build_end": "2018Q4",
+        "build_quarters": None,
+        "multistage": False,
+        "relocation_quarter": "2024Q3",
+        "relocation_note": "Main section (~83%) completed Jan 2018 on the neighbouring west pond and the east section in Dec 2018; west-pond blocks were relocated to this pond in 2024 Q3–Q4.",
+    },
+}
+
 
 def to_float(v, default=np.nan):
     if v is None or v == "":
@@ -350,10 +363,28 @@ def main():
                     multistage[i] = True
                     break
 
+    period_to_idx = {p: j for j, p in enumerate(periods)}
+    site_to_idx = {sid: i for i, sid in enumerate(sites)}
+    for sid, ov in TIMING_OVERRIDES.items():
+        if sid not in site_to_idx:
+            continue
+        i = site_to_idx[sid]
+        if "build_start" in ov and ov["build_start"] in period_to_idx:
+            start[i] = period_to_idx[ov["build_start"]]
+        if "build_end" in ov and ov["build_end"] in period_to_idx:
+            comp[i] = period_to_idx[ov["build_end"]]
+        if "multistage" in ov:
+            multistage[i] = bool(ov["multistage"])
+
     build_start = [periods[j] if j >= 0 else None for j in start]
     build_end = [periods[j] if j >= 0 else None for j in comp]
     install_year = np.array([int(p[:4]) if p else np.nan for p in build_end], dtype=float)
+    start_year = np.array([int(p[:4]) if p else np.nan for p in build_start], dtype=float)
     build_quarters = np.where((comp >= 0) & (start >= 0), comp - start, np.nan)
+    for sid, ov in TIMING_OVERRIDES.items():
+        if sid in site_to_idx and "build_quarters" in ov:
+            val = ov["build_quarters"]
+            build_quarters[site_to_idx[sid]] = np.nan if val is None else float(val)
 
     # Mid-timeline drop summary (for atlas inspection & damage discovery)
     top4 = np.sort(area, axis=1)[:, -4:]
@@ -379,14 +410,14 @@ def main():
                     pre_s1 = float((s1[i, :dip_idx[0]] / s1_usual[i]).max())
                     dip_s1[i] = (s1_min < 0.50) and (pre_s1 >= 0.65)
 
-    # 3) Refit density model by build year on cleaned quarterly install_year
+    # 3) Refit density model by construction start year on cleaned quarterly start_year
     d_idx = [i for i, sid in enumerate(sites) if to_float(by_site[sid].get("area_ha"), 0.0) > 0]
     d_sites = [sites[i] for i in d_idx]
     d_area = np.array([to_float(by_site[sid]["area_ha"]) for sid in d_sites], dtype=float)
     d_tagged = np.array([to_float(by_site[sid].get("tagged_mw")) for sid in d_sites], dtype=float)
     d_model_mw = np.array([to_float(by_site[sid].get("model_mw"), 0.0) for sid in d_sites], dtype=float)
     d_region = np.array([by_site[sid]["region"] for sid in d_sites], dtype=object)
-    d_year = install_year[d_idx]
+    d_year = start_year[d_idx]
     tagged_mask = np.isfinite(d_tagged)
     d_dens = d_tagged / d_area
 
@@ -510,7 +541,7 @@ def main():
     ok_val = np.isfinite(osm_yr) & np.isfinite(install_year) & (install_year > 2017) & (osm_yr > 2017)
     err_val = install_year[ok_val] - osm_yr[ok_val]
 
-    # 8) Density by build year table
+    # 8) Density by construction start year table
     t_sub_mask = tagged_mask & np.isfinite(d_year)
     dens_rows = []
     for y in sorted(set(int(v) for v in d_year[t_sub_mask])):
@@ -533,7 +564,7 @@ def main():
         "site_id", "region", "capacity_kind", "label", "country", "area_ha",
         "capacity_mw_build_year", "density_mw_ha", "built", "build_start", "build_end",
         "build_quarters", "multistage", "s1_usable", "s1_bridged_quarters", "s2_vetoed_quarters",
-        "dip_s1", "dip_depth_pct", "footprint",
+        "dip_s1", "dip_depth_pct", "footprint", "relocation_quarter", "relocation_note",
     ]
     with (SRC / "fpv_timing_per_system.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -544,6 +575,7 @@ def main():
             name = cr.get("name") or ""
             be = build_end[i]
             bq = build_quarters[i]
+            ov = TIMING_OVERRIDES.get(sid, {})
             w.writerow([
                 sid,
                 cr["region"],
@@ -564,6 +596,8 @@ def main():
                 int(dip_s1[i]),
                 round(100.0 * float(dip_depth[i]), 1),
                 cr["footprint"],
+                ov.get("relocation_quarter", ""),
+                ov.get("relocation_note", ""),
             ])
 
     # 10) Write source/fpv_quarterly_clean.csv

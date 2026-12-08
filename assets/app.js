@@ -48,11 +48,13 @@ function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : n
 const title = s => s.name || (s.wn ? 'FPV on ' + s.wn : 'Unnamed system');
 const osmRef = s => s.id.replace('_', '/');
 const srcOf = s => s.cap != null ? 'tagged' : s.est != null ? 'estimated' : 'none';
-const capOf = s => s.cap ?? s.est ?? null;
+const capOf = s => s.cap ?? (s.dc ?? s.est) ?? null;
 const dcCapOf = s => s.dc ?? capOf(s);                                     // DC-equivalent capacity where the data carries it, else as reported
-const capText = s => s.cap != null ? fmtCap(s.cap) : s.est != null ? '≈ ' + fmtCap(s.est) : '—';
-const density = s => s.den ?? null;
-const denText = s => { const d = density(s); return d == null ? '—' : (s.src === 'estimated' ? '≈ ' : '') + nf2.format(d) + ' MW/ha'; };
+const fmtCapAc = mw => fmtCap(mw).replace(/(G|M)W$/, '$&ac');
+const capText = s => s.cap != null ? (s.capBasis === 'dc' ? fmtCapDc(s.cap) : s.capBasis === 'ac' ? fmtCapAc(s.cap) : fmtCap(s.cap)) : (s.dc ?? s.est) != null ? '≈ ' + (s.dc != null ? fmtCapDc(s.dc) : fmtCap(s.est)) : '—';
+const density = s => s.cap != null ? (s.den ?? null) : (s.dc != null && s.a > 0 ? s.dc / s.a : (s.den ?? null));
+const denUnit = s => ((s.src === 'estimated' && s.dc != null) || s.capBasis === 'dc') ? 'MWp/ha' : s.capBasis === 'ac' ? 'MWac/ha' : 'MW/ha';
+const denText = s => { const d = density(s); return d == null ? '—' : (s.src === 'estimated' ? '≈ ' : '') + nf2.format(d) + ' ' + denUnit(s); };
 function capBasisOf(s) {
   if (s.src !== 'tagged') return s.src;
   const ct = s.ct || '';
@@ -154,8 +156,12 @@ setTxt('#citeText', CFG.citation || '');
 const cl = $('#contactLink'); if (cl) { cl.textContent = CFG.contactEmail || ''; cl.href = 'mailto:' + (CFG.contactEmail || ''); }
 
 const CAP = META.capacity || {};
-const cohorts = (CAP.densityByBuildYear || []).filter(c => c.n >= 30), early = cohorts[0], late = cohorts[cohorts.length - 1];
-const densityText = (early && late) ? `a median of ${nf2.format(early.all_mw_ha)} MWp/ha for systems built ${early.cohort}, rising to ${nf2.format(late.all_mw_ha)} MWp/ha for ${late.cohort}` : '';
+const cohorts = (CAP.densityByBuildYear || []).filter(c => c.n >= 20), early = cohorts[0], late = cohorts[cohorts.length - 1];
+const dcDensAll = S.filter(s => s.capBasis === 'dc' && s.den != null && s.den >= 0.3 && s.den <= 3.0).map(s => s.den);
+const dcDensMed = median(dcDensAll);
+const densityText = (early && late)
+  ? `confirmed-DC median ${dcDensMed != null ? nf2.format(dcDensMed) + ' MWp/ha overall — ' : ''}${nf2.format(early.all_mw_ha)} MWp/ha for systems started ${early.cohort}, rising to ${nf2.format(late.all_mw_ha)} MWp/ha for ${late.cohort}`
+  : '';
 const extract = META.osmExtractDate ? new Date(META.osmExtractDate + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 
 setTxt('#recordedN', nf0.format(META.capN));
@@ -788,7 +794,7 @@ function fitRows(rows, instant) {
 
 /* ---------- filters ---------- */
 const SRC_LABEL = { tagged: 'Recorded nameplate', estimated: 'Area-estimated', none: 'Unknown' };
-const SRC_TAG_LABEL = { tagged: 'Known', dc: 'Confirmed DC', ac: 'Confirmed AC', unspec: 'Unspecified (MW/kW)', estimated: 'Estimated' };
+const SRC_TAG_LABEL = { tagged: 'Recorded', dc: 'Confirmed DC', ac: 'Confirmed AC', unspec: 'DC or AC (MW/kW)', estimated: 'Estimated' };
 function clearFilters() {
   F.capSrc = 'all'; F.q = ''; F.country = ''; F.off.clear();
   F.capMin = F.capMax = F.denMin = F.denMax = F.yrMin = F.yrMax = F.covMin = F.covMax = F.durBucket = null;
@@ -955,11 +961,11 @@ function renderLegend() {
 function basisPillsHtml() {
   const opts = [
     ['all', 'All', 'All systems'],
-    ['tagged', 'Known', 'All systems with recorded OSM capacity'],
+    ['tagged', 'Recorded', 'All systems with recorded OSM capacity'],
     ['dc', 'Confirmed DC', 'Tagged explicitly as MWp / kWp / MWdc / MWc in OSM'],
     ...(BASIS_N.ac ? [['ac', 'Confirmed AC', 'Tagged explicitly as MWac / kWac in OSM']] : []),
-    ['unspec', 'Unspecified (MW/kW)', 'Recorded in OSM as MW or kW (DC/AC unspecified)'],
-    ['estimated', 'Estimated', 'Area-estimated from the power density model'],
+    ['unspec', 'DC or AC (MW/kW)', 'Recorded in OSM as MW or kW; whether DC or AC is unspecified'],
+    ['estimated', 'Estimated', 'Estimated from array area using the confirmed-DC power density model'],
   ];
   return opts.map(([v, l, tip]) =>
     `<button type="button" class="ctx-pill${F.capSrc === v ? ' on' : ''}" data-src="${v}" title="${esc(tip)}">${l}</button>`
@@ -1148,6 +1154,8 @@ function select(s, o = {}) {
   if (window.innerWidth <= 900) { $('#panel').classList.remove('open'); $('#panelToggle').setAttribute('aria-expanded', 'false'); }
   const matched = s.cov != null && s.cl !== 'ocean';
   const multi = (s.n || 1) > 1, dens = density(s), est = s.src === 'estimated';
+  const capLbl = est ? 'Estimated' : s.capBasis === 'dc' ? 'Capacity (DC)' : s.capBasis === 'ac' ? 'Capacity (AC)' : s.capBasis === 'unspec' ? 'Capacity (DC or AC)' : 'Capacity';
+  const capTip = est ? 'Estimated DC capacity from array area and power-density model' : s.capBasis === 'dc' ? 'Tagged DC peak capacity' : s.capBasis === 'ac' ? 'Tagged AC capacity' : s.capBasis === 'unspec' ? 'Tagged capacity; whether DC or AC is not specified in OSM' : '';
   const lat = s.lat.toFixed(5), lon = s.lon.toFixed(5);
   const site = s.web ? `<a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(s.web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 38))}</a>` : '';
   const covMetric = s.cl === 'ocean' ? 'Offshore' : matched ? fmtPct(s.cov) : '—';
@@ -1160,7 +1168,7 @@ function select(s, o = {}) {
     <div class="detail-sub">${esc(subParts.join(' · '))}</div>
 
     <div class="detail-metrics">
-      <div class="dm"><b>${capText(s)}</b><span>${est ? 'Est. capacity' : 'Capacity'}</span></div>
+      <div class="dm"${capTip ? ` title="${capTip}"` : ''}><b>${capText(s)}</b><span>${capLbl}</span></div>
       <div class="dm"><b>${fmtArea(s.a)}</b><span>Array area</span></div>
       <div class="dm"><b>${covMetric}</b><span>${covLabel}</span></div>
     </div>
@@ -1171,9 +1179,10 @@ function select(s, o = {}) {
     ${s.wa != null ? kv('Water area', fmtArea(s.wa)) : ''}
     ${s.sh != null ? kv('Distance to shore', (s.sh < 1000 ? `${nf0.format(s.sh)} m` : `≈ ${nf2.format(s.sh / 1000)} km`) + (s.sl ? ` (${esc(s.sl)})` : '')) : ''}
     ${multi ? kv('Combined on water', `${s.n} systems · ${fmtArea(s.tot)}`) : ''}
-    ${dens != null ? kv('Power density', `${est ? '≈ ' : ''}${nf2.format(dens)} MW/ha${s.capBasis === 'dc' ? ' (confirmed DC)' : s.capBasis === 'ac' ? ' (confirmed AC)' : est ? ' (estimated)' : ''}`) : ''}
+    ${dens != null ? kv('Power density', `${nf2.format(dens)} ${denUnit(s)}`) : ''}
     ${s.bs && s.bh && s.bs !== s.bh ? kv(s.ms ? 'Multi-stage / expanded' : 'Construction', `${fmtHalf(s.bs)} → ${fmtHalf(s.bh)}`) : ''}
     ${s.dip ? kv('Satellite note', `<span class="warn">Mid-timeline drop (${Math.round(s.dd || 0)}%)</span>`) : ''}
+    ${s.rel ? kv('Relocation', `<span class="warn">${esc(s.relNote || 'Relocated ' + fmtHalf(s.rel))}</span>`) : ''}
     ${kv('Operator', esc(s.op))}
     ${site ? kv('Website', site) : ''}
     ${kv('Coordinates', `<span class="coords-val"><span class="coords-code">${lat}, ${lon}</span><button class="copy-mini" type="button" id="copyCoords" title="Copy coordinates">Copy</button></span>`)}
@@ -1183,7 +1192,7 @@ function select(s, o = {}) {
       <div class="detail-more-body">
         ${s.fp ? kv('Footprint', esc(footprintOf(s))) : ''}
         ${s.ct ? kv('OSM capacity tag', `<span class="tagtext">${esc(s.ct)}</span>`) : ''}
-        ${est ? kv('Estimate model', `${fmtArea(s.a)} × ${nf2.format(s.den)} MW/ha`) : ''}
+        ${est ? kv('Estimate model', `${fmtArea(s.a)} × ${nf2.format(dens)} ${denUnit(s)}`) : ''}
         ${kv('OSM start date', esc(s.sd))}
         ${kv('OSM object', `<a href="${esc(s.osm)}" target="_blank" rel="noopener">${esc(osmRef(s))}</a>`)}
       </div>
@@ -1692,7 +1701,7 @@ function capDistChart(mode = 'count') {
 
   s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">System capacity (${uMW})</text>`;
   s += `<g transform="translate(${L + 6},15)">` +
-    `<rect width="10" height="9" y="-8" rx="1.5" fill="#c96a1b"/><text x="15" y="1">Recorded capacity (known)</text>` +
+    `<rect width="10" height="9" y="-8" rx="1.5" fill="#c96a1b"/><text x="15" y="1">Recorded capacity</text>` +
     `<rect x="198" width="10" height="9" y="-8" rx="1.5" fill="#1d6fa5" opacity=".78"/><text x="213" y="1">Estimated capacity</text>` +
     (!isPct ? `<text x="358" y="1" style="fill:#9a3412">(% = recorded share)</text>` : '') + `</g>`;
 
@@ -1719,7 +1728,11 @@ function capDistChart(mode = 'count') {
 $('#csvBtn')?.addEventListener('click', () => {
   const head = ['site_id', 'osm_url', 'name', 'operator', 'start_date', 'website', 'country_code', 'country', 'latitude', 'longitude', 'mapped_area_ha', 'capacity_source', 'recorded_capacity_mw', 'estimated_capacity_mw', 'estimate_basis', 'power_density_mw_ha', 'region', 'size_class', 'footprint', 'build_quarter', 'build_year', 'host_water_class', 'host_water_name', 'host_water_uid', 'host_water_area_ha', 'water_coverage_pct', 'fpv_systems_on_same_water', 'total_fpv_area_ha_on_water', 'matched_water_bodies', 'water_source', 'water_match_method', 'match_stage', 'host_water_outline_included', 'distance_to_shore_m', 'shore_label', 'dc_equivalent_capacity_mw'];
   const q = v => { v = String(v ?? ''); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const lines = [head.join(',')].concat(F.rows.map(s => [s.id, s.osm, s.name, s.op, s.sd, s.web, s.cc, s.cn, s.lat, s.lon, s.a, s.src, s.cap, s.est, s.basis, s.den, s.rg, s.sz, s.fp, s.bh, s.by, s.cl, s.wn, s.wu, s.wa, s.cov, s.n, s.tot, s.mb, s.ws, s.wm, s.st, s.wg, s.sh, s.sl, s.dc].map(q).join(',')));
+  const lines = [head.join(',')].concat(F.rows.map(s => {
+    const expEst = s.cap != null ? '' : (s.dc ?? s.est);
+    const expDen = s.cap != null ? s.den : (s.dc != null && s.a > 0 ? Number((s.dc / s.a).toFixed(4)) : s.den);
+    return [s.id, s.osm, s.name, s.op, s.sd, s.web, s.cc, s.cn, s.lat, s.lon, s.a, s.src, s.cap, expEst, s.basis, expDen, s.rg, s.sz, s.fp, s.bh, s.by, s.cl, s.wn, s.wu, s.wa, s.cov, s.n, s.tot, s.mb, s.ws, s.wm, s.st, s.wg, s.sh, s.sl, s.dc].map(q).join(',');
+  }));
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fpv_systems_filtered.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
@@ -1745,6 +1758,7 @@ function copernicusUrl(s, period) {
 
 function defaultQuarterIdx(s, periods, fHa, firstSeen, lastSeen) {
   const K = periods.length;
+  if (s.rel) { const relIdx = periods.indexOf(s.rel); if (relIdx >= 0) return relIdx; }
   if (s.dip && s.dipQ != null && s.dipQ >= 0 && s.dipQ < K) return s.dipQ;
   if (s.rem && s.remQ != null && s.remQ >= 0 && s.remQ < K) return s.remQ;
   if (s.dip && firstSeen >= 0 && lastSeen > firstSeen) {
@@ -1766,7 +1780,7 @@ function defaultQuarterIdx(s, periods, fHa, firstSeen, lastSeen) {
 function tsOptionLabel(s, catKey) {
   const name = tsStoryLabels.get(s.id) || title(s);
   if (catKey === 'damage') {
-    const tag = s.rem ? 'Removed' : s.dd ? `−${Math.round(s.dd)}% drop` : 'Drop';
+    const tag = s.rel ? 'Relocated' : s.rem ? 'Removed' : s.dd ? `−${Math.round(s.dd)}% drop` : 'Drop';
     return `${tag} · ${name} (${s.cn}, ${capText(s)})`;
   }
   const extra = catKey === 'phased' && s.bq ? `, ${s.bq} Q` : '';
@@ -1914,6 +1928,12 @@ function drawTsInspector(s, keepQ = false) {
         g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#1d6fa5" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${tx.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#1d6fa5;font-size:10.5px">Complete ${fmtHalf(s.bh)}</text>`;
       }
     }
+    const idxRel = s.rel ? periods.indexOf(s.rel) : -1;
+    if (idxRel >= 0) {
+      const xm = XC(idxRel);
+      const anchor = xm < L + 65 ? 'start' : xm > W - R - 75 ? 'end' : 'middle';
+      g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b45309" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${xm.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#b45309;font-size:10.5px">Relocated ${fmtHalf(s.rel)}</text>`;
+    }
     /* Clickable quarter columns for selecting Copernicus Browser date */
     fHa.forEach((v, j) => {
       const tip = `${fmtHalf(periods[j])}: Optical ${nf2.format(v)} ha${rec.u ? ` · Radar ${nf2.format(s1Ha[j])} ha` : ''} — click to select for Copernicus Browser`;
@@ -1926,7 +1946,10 @@ function drawTsInspector(s, keepQ = false) {
       (rec.u ? `<line x1="275" x2="289" y1="-3" y2="-3" stroke="#1d6fa5" stroke-width="2"/><text x="294" y="0" style="font-size:10.5px">Radar, all-weather (Sentinel-1)</text>` : '') + `</g>`;
     $('#tsChart').innerHTML = svgEl(W, H, g, `Quarterly satellite time series for ${title(s)}`);
     $('#tsMeta').innerHTML = [
-      `<span><b>${s.ms ? 'Multi-stage / expanded' : 'Build window'}:</b> ${s.bs ? fmtHalf(s.bs) : '—'} → ${s.bh ? fmtHalf(s.bh) : '—'}${s.bq != null && !s.ms ? ` (${s.bq} Q)` : ''}</span>`,
+      s.rel
+        ? `<span><b>Originally built:</b> ${s.bh ? fmtHalf(s.bh) : '—'}</span>`
+        : `<span><b>${s.ms ? 'Multi-stage / expanded' : 'Build window'}:</b> ${s.bs ? fmtHalf(s.bs) : '—'} → ${s.bh ? fmtHalf(s.bh) : '—'}${s.bq != null && !s.ms ? ` (${s.bq} Q)` : ''}</span>`,
+      s.rel ? `<span><b style="color:#b45309">Relocation:</b> ${esc(s.relNote || `Relocated in ${fmtHalf(s.rel)}.`)}</span>` : '',
       s.dip ? `<span><b style="color:#f59e0b">Damage / change:</b> down ${Math.round(s.dd || 0)}% (optical &amp; radar${s.conf != null ? ` · confidence ${s.conf}%` : ''}, verified)</span>` : '',
       s.rem ? `<span><b style="color:#b45309">Removal:</b> array no longer detected in recent imagery (${s.conf != null ? `confidence ${s.conf}%, ` : ''}verified)</span>` : '',
       rec.u ? `<span><b>Sentinel-1 note:</b> radar responds to many non-water surfaces, so positive values may also reflect exposed land.</span>` : '',
@@ -1981,19 +2004,15 @@ function buildYearChart(metric) {
     : `Systems completed each year by region. Peak: ${peak.y} (${nf0.format(peak.tot)} systems).`;
 }
 
-const DEN_BINS = [
-  { lbl: '≤18', lo: 0, hi: 2018 },
-  { lbl: '19–20', lo: 2019, hi: 2020 },
-  { lbl: '21–22', lo: 2021, hi: 2022 },
-  { lbl: '23–24', lo: 2023, hi: 2024 },
-  { lbl: '25–26', lo: 2025, hi: 2026 },
-];
+const DEN_YEARS = [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+const startYearOf = s => s.bs ? parseInt(s.bs.slice(0, 4), 10) : (s.by ?? null);
 let _densityCache = null;
 function getDensityCountries() {
   if (_densityCache) return _densityCache;
-  const dcDated = S.filter(s => s.capBasis === 'dc' && s.by != null && s.den != null && s.den >= 0.3 && s.den <= 3.0);
-  const globalBins = DEN_BINS.map(b => {
-    const v = dcDated.filter(s => s.by >= b.lo && s.by <= b.hi).map(s => s.den);
+  const dcDated = S.filter(s => s.capBasis === 'dc' && startYearOf(s) != null && s.den != null && s.den >= 0.3 && s.den <= 3.0);
+  const matchYear = (s, y) => { const sy = startYearOf(s); return y === 2017 ? sy <= 2017 : sy === y; };
+  const globalBins = DEN_YEARS.map(y => {
+    const v = dcDated.filter(s => matchYear(s, y)).map(s => s.den);
     return v.length >= 2 ? { med: median(v), n: v.length } : null;
   });
   const byCn = new Map();
@@ -2002,8 +2021,8 @@ function getDensityCountries() {
     byCn.get(s.cn).push(s);
   });
   const countries = [...byCn.entries()].map(([cn, items]) => {
-    const bins = DEN_BINS.map(b => {
-      const v = items.filter(s => s.by >= b.lo && s.by <= b.hi).map(s => s.den);
+    const bins = DEN_YEARS.map(y => {
+      const v = items.filter(s => matchYear(s, y)).map(s => s.den);
       return v.length >= 2 ? { med: median(v), n: v.length } : null;
     });
     return { cn, short: shortCountry(cn), n: items.length, items, bins };
@@ -2037,7 +2056,7 @@ function densityByYearChart() {
     ];
     const y0 = vals.length ? Math.max(0.5, Math.floor(Math.min(...vals) * 5) / 5 - 0.1) : 0.7;
     const y1 = vals.length ? Math.ceil(Math.max(...vals) * 5) / 5 + 0.1 : 2.1;
-    const X = i => L + (i + .5) / DEN_BINS.length * (W - L - R);
+    const X = i => L + (i + .5) / DEN_YEARS.length * (W - L - R);
     const Y = v => Tp + (1 - (v - y0) / (y1 - y0)) * (H - Tp - B);
 
     let s = `<text x="2" y="14" text-anchor="start" style="fill:#64748b;font-size:9.5px">MWp/ha</text>`;
@@ -2046,8 +2065,9 @@ function densityByYearChart() {
       s += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v.toFixed(2)}</text>`;
     }
 
+    const yrTip = y => y === 2017 ? '≤2017' : String(y);
     if (denState.showGlobal) {
-      const gPts = globalBins.map((b, i) => b ? [X(i), Y(b.med), b.med, DEN_BINS[i].lbl, b.n] : null).filter(Boolean);
+      const gPts = globalBins.map((b, i) => b ? [X(i), Y(b.med), b.med, yrTip(DEN_YEARS[i]), b.n] : null).filter(Boolean);
       if (gPts.length > 1) s += `<path d="${gPts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')}" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>`;
       gPts.forEach(p => { s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.5" fill="#64748b"><title>Global (${p[3]}): ${p[2].toFixed(2)} MWp/ha (n=${p[4]})</title></circle>`; });
     }
@@ -2057,12 +2077,12 @@ function densityByYearChart() {
     countries.forEach((c, ci) => {
       if (!denState.active.has(c.cn)) return;
       const col = colOf(c, ci);
-      const pts = c.bins.map((b, i) => b ? [X(i), Y(b.med), b.med, DEN_BINS[i].lbl, b.n] : null).filter(Boolean);
+      const pts = c.bins.map((b, i) => b ? [X(i), Y(b.med), b.med, yrTip(DEN_YEARS[i]), b.n] : null).filter(Boolean);
       if (pts.length > 1) s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="2"/>`;
       pts.forEach(p => { s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4" fill="${col}"><title>${esc(c.short)} (${p[3]}): ${p[2].toFixed(2)} MWp/ha (n=${p[4]})</title></circle>`; });
     });
 
-    DEN_BINS.forEach((b, i) => { s += `<text x="${X(i).toFixed(1)}" y="${H - 12}" text-anchor="middle">${b.lbl}</text>`; });
+    DEN_YEARS.forEach((y, i) => { s += `<text x="${X(i).toFixed(1)}" y="${H - 12}" text-anchor="middle">${y === 2017 ? '≤17' : String(y).slice(2)}</text>`; });
 
     const pillItems = countries.map((c, ci) => ({ key: c.cn, lbl: c.short, col: colOf(c, ci), on: denState.active.has(c.cn), dashed: false }));
     pillItems.push({ key: '__global__', lbl: 'Global', col: '#64748b', on: denState.showGlobal, dashed: true });
@@ -2087,8 +2107,8 @@ function densityByYearChart() {
       });
     });
 
-    el.innerHTML = svgEl(W, H, s, 'Median confirmed-DC power density by country over time');
-    setTxt('#densityYearNote', '2-year confirmed-DC medians (n≥2/bin). Click countries to compare.');
+    el.innerHTML = svgEl(W, H, s, 'Median confirmed-DC power density by country and construction start year');
+    setTxt('#densityYearNote', 'Annual confirmed-DC medians by construction start year (n≥2/yr). Click countries to compare.');
     return;
   }
 
@@ -2111,8 +2131,8 @@ function densityByYearChart() {
   });
   rows.forEach((r, i) => { s += `<text x="${X(i).toFixed(1)}" y="${H - 12}" text-anchor="middle">${r.year === 2017 ? '≤17' : String(r.year).slice(2)}</text>`; });
   s += `<g transform="translate(${L + 6},14)">` + series.map(([, lbl, col], i) => `<circle cx="${i * 86 + 5}" cy="-3" r="4" fill="${col}"/><text x="${i * 86 + 14}" y="1">${lbl}</text>`).join('') + '</g>';
-  el.innerHTML = svgEl(W, H, s, 'Median areal power density by build year');
-  setTxt('#densityYearNote', 'Median confirmed-DC power density (MWp/ha) by build year.');
+  el.innerHTML = svgEl(W, H, s, 'Median areal power density by construction start year');
+  setTxt('#densityYearNote', 'Median confirmed-DC power density (MWp/ha) by construction start year.');
 }
 
 function initDensityYear() {
@@ -2152,6 +2172,7 @@ function dcAcScenarioChart(ilr = 1.25) {
   const acUp = m ? m.acUpliftMW : acMW * (ilr - 1);
   const unUp = m ? m.unspecUpliftMW : 0;
   const estUp = m ? m.estDcUpliftMW : 0;
+  const estDcMW = estMW + estUp;
   const hybUp = acUp + unUp + estUp;
   const gw = mw => (mw / 1000).toFixed(2);
   const ilrStr = ilr.toFixed(2) + '×';
@@ -2160,8 +2181,8 @@ function dcAcScenarioChart(ilr = 1.25) {
   const C_DC = '#1d6fa5', C_UNQ = '#94a3b8', C_EST = '#93c5fd', C_AC = '#d97706';
   const tipDc = `Confirmed DC: ${gw(dcMW)} GWp (${nf0.format(d.dc.n)} systems)\nExplicitly tagged MWp / DC — kept as reported.`;
   const unqDesc = 'Reported as plain MW/kW with no DC or AC stated — a mix of both, and it is currently unknown which system is which.';
-  const tipUnqAdj = `DC/AC unspecified: ${gw(unqMW)} → ${gw(unqMW + unUp)} GWp (+${nf0.format(unUp)} MWp)\n${unqDesc}\nDensity vs. confirmed-DC plants indicates ~${m ? m.likelyAcN : 0} systems (~${m && m.likelyAcMwPct != null ? m.likelyAcMwPct : (m ? m.piAcPct : 0)}% of unspecified MW) are AC-rated; scaled by ${ilrStr}.`;
-  const tipEstAdj = `Area-estimated: ${gw(estMW)} → ${gw(estMW + estUp)} GWp (+${nf0.format(estUp)} MWp)\nRe-estimated from array area using a density model trained only on confirmed-DC plants.`;
+  const tipUnqAdj = `DC or AC (unspecified): ${gw(unqMW)} → ${gw(unqMW + unUp)} GWp (+${nf0.format(unUp)} MWp)\n${unqDesc}\nDensity vs. confirmed-DC plants indicates ~${m ? m.likelyAcN : 0} systems (~${m && m.likelyAcMwPct != null ? m.likelyAcMwPct : (m ? m.piAcPct : 0)}% of unspecified MW) are AC-rated; scaled by ${ilrStr}.`;
+  const tipEstDc = `Area-estimated: ${gw(estDcMW)} GWp (${nf0.format(d.estimated.n)} systems)\nEstimated directly from array area using a density model trained only on confirmed-DC plants.`;
   const tipAcAdj = `Confirmed AC: ${gw(acMW)} GWac → ${gw(acMW + acUp)} GWp (+${nf0.format(acUp)} MWp)\nExplicitly tagged AC; scaled directly by ${ilrStr} DC/AC ratio.`;
 
   const rows = [
@@ -2174,8 +2195,7 @@ function dcAcScenarioChart(ilr = 1.25) {
         { mw: dcMW, col: C_DC, tip: tipDc },
         { mw: unqMW, col: C_UNQ, tip: tipUnqAdj },
         { mw: unUp, col: C_UNQ, stroke: '#64748b', exp: true, tip: tipUnqAdj },
-        { mw: estMW, col: C_EST, tip: tipEstAdj },
-        { mw: estUp, col: C_EST, stroke: '#3b82f6', exp: true, tip: tipEstAdj },
+        { mw: estDcMW, col: C_EST, tip: tipEstDc },
         { mw: acMW, col: C_AC, tip: tipAcAdj },
         { mw: acUp, col: C_AC, stroke: C_AC, exp: true, tip: tipAcAdj },
       ],
@@ -2191,8 +2211,8 @@ function dcAcScenarioChart(ilr = 1.25) {
   /* Compact single-row legend */
   const leg = [
     [C_DC, `Confirmed DC (${gw(dcMW)} GWp)`, false],
-    [C_UNQ, `DC/AC unspecified (${gw(unqMW)} GW)`, false],
-    [C_EST, `Estimated (${gw(estMW)} GW)`, false],
+    [C_UNQ, `DC or AC (${gw(unqMW)} GW)`, false],
+    [C_EST, `Estimated (${gw(estDcMW)} GWp)`, false],
     [C_AC, `Confirmed AC (${gw(acMW)} GWac)`, false],
     ['#64748b', 'DC uplift', true],
   ];
@@ -2300,12 +2320,12 @@ function initTimelineExplorer() {
   const utilityItems = withFeaturedFirst(S.filter(s => s.bh && (capOf(s) || 0) >= 50), largestSys);
   const phasedItems = withFeaturedFirst(S.filter(s => s.bh && s.ms), phasedSys);
   const recentItems = withFeaturedFirst(S.filter(s => s.bh && (s.by || 0) >= 2026), tilayaSys);
-  const damageItems = withFeaturedFirst(S.filter(s => s.dip), yam);
+  const damageItems = withFeaturedFirst(S.filter(s => s.dip || s.rel), yam);
 
   tsCategories = [
     largestSys && {
       key: 'utility', featuredId: largestSys.id, tag: 'Utility-scale',
-      name: '650 MW Plant, China',
+      name: '650 MWp Plant, China',
       desc: `${utilityItems.length} systems ≥ 50 MW`,
       items: utilityItems,
     },
@@ -2447,7 +2467,7 @@ function initTimelineExplorer() {
     }
     const dmgCat = tsCatMap.get('damage');
     if (dmgCat) {
-      const sorted = S.filter(s => s.dip || s.rem).sort((a, b) => (b.conf || 0) - (a.conf || 0) || (capOf(b) || 0) - (capOf(a) || 0));
+      const sorted = S.filter(s => s.dip || s.rem || s.rel).sort((a, b) => (b.conf || (b.rel ? 95 : 0)) - (a.conf || (a.rel ? 95 : 0)) || (capOf(b) || 0) - (capOf(a) || 0));
       dmgCat.items = yam ? [yam, ...sorted.filter(s => s.id !== yam.id)] : sorted;
       dmgCat.desc = `${dmgCat.items.length} verified damage, removal & relocation events`;
       renderPresetCards();

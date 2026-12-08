@@ -1,38 +1,38 @@
-V5 VALIDATION - 25 November 2026
-================================
-PASS: python tools/test_data.py
-  1,508 systems / 67 countries. Per-system id, area and water fields match the water matches;
-  original geometry and properties preserved in fpv_systems.geojson; every water id resolves to a
-  water polygon; every matched inland system has an outline set.
-  Capacity: every system is tagged or estimated, never both and never neither. Tagged values equal the
-  capacity table of the OSM script, estimated values equal the timing notebook (capacity with the
-  build year) and equal area x the model density; the build half-year equals the notebook's.
-  The tagged total equals the notebook's; the capacities of the systems with a build date add up to
-  the last period of the notebook's timeline; regional totals, the annual series (mean of H2 and the
-  next H1) and fpv_capacity_timeline.csv are consistent; 28 never-detected systems as in the notebook.
-  CSV area and capacity totals equal statistics.json. Rebuild is byte-identical.
-PASS: python tools/prepare_sources.py on the 25 Nov sources. Its cross-checks all held: printed totals
-  of the notebook against the per-system values of its figure, the timeline against the reported
-  total, the SERIS table against the timeline, the summary against the capacity table.
-  Not run: deliberate mismatch tests of those checks.
-PASS: node --check on every application, config and test script.
-PASS: node tools/test_app.js (offline simulated DOM)
-  Tagged/estimated headline and KPI, stacked capacity by country and its three views, half-year
-  timeline, area vs capacity, capacity by region, growth against SERIS, coverage histogram and
-  scatter (1,385 water bodies), donut, country/class/capacity-source/empty filters, colour modes and
-  legends, merged water outlines, shared-water coverage, filtered CSV, help-improve lists, details of
-  tagged, estimated, never-detected and floaters systems, ocean and offshore details, basemap switching.
-PASS: all local links in index.html and both lazy scripts resolve.
-PASS: real browser (ZCode in-app browser, 1440 x 900)
-  Hero and KPIs (1,508 / 67 / 9,507 ha / 11.61 GW), explorer with the capacity filter and legend,
-  open markers for estimated systems, side-panel statistics, details of an estimated system with its
-  estimate and build half-year and the host-water outline, timeline, growth chart, area vs capacity
-  with its axes, capacity by region. Three rendering faults found this way were fixed (side-panel
-  statistics did not fit, axis labels of the area-vs-capacity chart were misplaced, estimated part of
-  stacked bars was grey).
-  Esri basemap tiles loaded.
+V12 VALIDATION - 7 December 2026 (5 Dec 2026 OSM extract)
+=========================================================
 
-Not covered: basemaps other than the default dark one in the browser, the mobile layout, the table
-and download links in the browser (checked offline only), fpv_water_map.html (matched to
-fpv_water_matches.geojson by the counts of its status line, not field by field), and the capacity
-figures of the manuscript (docx), which were not revised.
+PASS: python3 tools/prepare_v6_timing.py
+  1,500 / 1,522 dated systems (22 never detected), strictly monotonic quarterly series
+  (2017Q1 147.5 MW -> 2026Q4 12,225.7 MW), OSM start-date validation n=66 (median err +0.0 yr,
+  95.5% within 1 yr). Density model & annual table use construction start year (bs). Includes
+  manual 2018 Q4 relocation override for way_1512086067.
+
+PASS: python3 tools/build_data.py
+  1,522 systems / 65 countries / 9,765.45 ha mapped array area.
+  514 recorded OSM systems (9,317.85 MW as reported; 9,641.13 MWp DC-adjusted at 1.25x DC/AC)
+  and 1,008 area-estimated systems (3,010.71 MWp from the confirmed-DC start-year density model;
+  2,911.60 MW in the legacy all-plant column).
+  Global DC-equivalent total: 12.65 GWp (12,651.83 MWp, 90% CI 12.52-12.80 GWp).
+
+PASS: python3 tools/test_data.py
+  - System ids, areas, geometries, water classes, 1,663 water polygons, and 1,491 inland water
+    outlines match source/fpv_water_matches.geojson and downloads/fpv_water_bodies.geojson.
+  - Every system is tagged or estimated (never both and never neither).
+  - Downloads (fpv_systems.csv and fpv_systems.geojson) export confirmed-DC estimates (s['dc'])
+    and implied MWp/ha power density for untagged systems, matching the map UI.
+  - Quarterly timeline (40 quarters, 2017Q1 - 2026Q4) and all 65 national timelines are strictly
+    monotonic and sum consistently for both reported and DC-equivalent capacity (12.65 GWp).
+  - Deterministic byte-identical rebuild verified.
+
+PASS: node --check
+  assets/app.js and assets/config.js pass syntax checks with exit code 0.
+
+PASS: Node UI & relocation verification (ALL_RELOCATION_CHECKS_PASSED)
+  - way_1512086067 assigned bh=2018Q4, by=2018, rel=2024Q3, removed from Multi-stage / expanded,
+    and removed from the 2024 Asia confirmed-DC cohort (min 2024 Asia density now 1.01 MWp/ha).
+  - Listed under Damage & removal ("Relocated · Unnamed system") with 2024 Q3 marker on #tsChart,
+    "Originally built: 2018 Q4" + Relocation note in #tsMeta, and Relocation row in #detail.
+
+Not re-run in this check:
+  - tools/test_app.js (contains legacy v5 1,508-system assertions)
+  - Live browser visual inspection of all charts and mobile layout after the relocation update

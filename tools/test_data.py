@@ -1,4 +1,4 @@
-"""Validate the v5 build against its source files and check that the rebuild is deterministic."""
+"""Validate the v12 build against its source files and check that the rebuild is deterministic."""
 import csv
 import hashlib
 import json
@@ -55,7 +55,8 @@ for f, s, e, r in zip(src, S, exp, rows):
         assert close(s['cap'], float(r['recorded_capacity_mw'])) and r['estimated_capacity_mw'] == ''
         assert s['den'] == s['cap'] / s['a']                               # the system's own power density
     else:
-        assert close(s['est'], float(r['estimated_capacity_mw'])) and r['recorded_capacity_mw'] == ''
+        assert close(s['dc'], float(r['estimated_capacity_mw'])) and r['recorded_capacity_mw'] == ''
+        assert math.isclose(s['dc'], s['a'] * float(r['power_density_mw_ha']), rel_tol=1e-3)
         # array area x the model density (allowing small OSM geometry edit tolerance between matcher and capacity runs)
         assert math.isclose(s['est'], s['a'] * s['den'], rel_tol=1e-2)
         assert r['estimate_basis'] in ('build year', 'no build date')
@@ -85,7 +86,8 @@ unused = set(cap) - {s['id'] for s in S}                   # capacity-table syst
 assert all(cap[i]['source'] == 'no area to estimate from' for i in unused)
 assert close(math.fsum(float(r['mapped_area_ha']) for r in rows), meta['areaHa'])
 assert close(math.fsum(float(r['recorded_capacity_mw'] or 0) for r in rows), meta['capMW'])
-assert close(math.fsum(float(r['estimated_capacity_mw'] or 0) for r in rows), meta['estMW'])
+assert close(math.fsum(float(r['estimated_capacity_mw'] or 0) for r in rows), math.fsum(s['dc'] for s in S if s.get('cap') is None), 1e-3)
+assert close(math.fsum(s['est'] for s in S if s.get('cap') is None), meta['estMW'])
 assert sum(meta['classes'].values()) == meta['n'] and meta['capN'] + meta['estN'] + meta['capNoneN'] == meta['n']
 assert meta['missingInlandOutlineN'] == 0
 

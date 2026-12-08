@@ -60,7 +60,7 @@ COLS = [('site_id', 'id'), ('osm_url', 'osm'), ('name', 'name'), ('operator', 'o
         ('ocean_share_pct', 'osh'), ('distance_to_shore_m', 'sh'), ('shore_label', 'sl'),
         ('nearest_mapped_water_m', 'nw'), ('nearest_mapped_water_name', 'nwn'),
         ('nearest_mapped_water_kind', 'nwk'), ('unmatched_reason', 'why'),
-        ('dc_equivalent_capacity_mw', 'dc')]
+        ('dc_equivalent_capacity_mw', 'dc'), ('relocation_note', 'relNote')]
 # Display-only water outline simplification (downloads keep the full source geometry).
 SMALL_WATER_M2 = 1e6     # water bodies under 1 km2: no simplification
 COORD_DP = 6             # about 0.1 m
@@ -355,6 +355,10 @@ def build(matches_path, water_path, source=ROOT / 'source'):
                     row['dip'] = True
                     if rt.get('dip_depth_pct') not in (None, ''):
                         row['dd'] = round(float(rt['dip_depth_pct']), 1)
+                if rt.get('relocation_quarter'):
+                    row['rel'] = rt['relocation_quarter']
+                if rt.get('relocation_note'):
+                    row['relNote'] = rt['relocation_note']
         row['src'] = 'tagged' if row['cap'] is not None else 'estimated' if row['est'] is not None else 'none'
         row['by'] = int(row['bh'][:4]) if row['bh'] else None
         geoms[sid] = compact_geom(feat['geometry'])
@@ -455,9 +459,12 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             w = [1.0 if abs(r) <= c * sc else c * sc / max(abs(r), 1e-12) for r in res]
         return b
 
+    def _start_year(s):
+        return int(s['bs'][:4]) if s.get('bs') else s.get('by')
+
     def _fit_dc_huber(train_rows):
         def feat(s):
-            return (1.0, math.log10(s['a']) - 1.0, (s.get('by') or 2021) - 2021.0)
+            return (1.0, math.log10(s['a']) - 1.0, (_start_year(s) or 2021) - 2021.0)
         trend = {'_global': _huber_fit_3([(*feat(s), s['den']) for s in train_rows])}
         for rg in sorted({s['rg'] for s in train_rows}):
             sub = [s for s in train_rows if s['rg'] == rg]
@@ -494,7 +501,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         else:
             unspec_sys_list.append(s)
 
-    dc_train = [s for s in dc_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0]
+    dc_train = [s for s in dc_sys_list if _start_year(s) and s.get('den') and 0.3 <= s['den'] <= 3.0]
     dc_total_mw = dc_tag_total_mw = None
     if len(dc_train) >= 15 and unspec_sys_list:
         dc_trend, dc_scale, dc_pred_d = _fit_dc_huber(dc_train)
@@ -545,7 +552,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
 
         unspec_ok = [
             (s, math.log(s['den'] / dc_pred_d(s)) - med)
-            for s in unspec_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0
+            for s in unspec_sys_list if _start_year(s) and s.get('den') and 0.3 <= s['den'] <= 3.0
         ]
         est_dc_mw = math.fsum(s['a'] * dc_pred_d(s) for s in estimated)
         ac_dc_pred_mw = math.fsum(s['a'] * dc_pred_d(s) for s in ac_sys_list)
@@ -558,7 +565,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         log_ratios = [math.log(dc_train[i]['cap'] / (cv_sum[i] / 10.0)) for i in range(len(dc_train))]
         lr_shift = math.log(math.fsum(math.exp(r) for r in log_ratios) / len(log_ratios))
         log_ratios_c = [r - lr_shift for r in log_ratios]
-        unspec_em_elig = [s for s in unspec_sys_list if s.get('by') and s.get('den') and 0.3 <= s['den'] <= 3.0]
+        unspec_em_elig = [s for s in unspec_sys_list if _start_year(s) and s.get('den') and 0.3 <= s['den'] <= 3.0]
         rng_ci = random.Random(1)
         sims_hyb, sims_dconly = [], []
         for _ in range(500):
@@ -733,12 +740,12 @@ def build(matches_path, water_path, source=ROOT / 'source'):
                 if ends and ends[-1] + 1 < len(timeline):
                     a['inventory_dc_mw'] = round((timeline[ends[-1]]['dc_mw'] + timeline[ends[-1] + 1]['dc_mw']) / 2, 3)
 
-    dc_dated = [s for s in dc_sys_list if s.get('by') is not None and s.get('den') is not None]
+    dc_dated = [s for s in dc_sys_list if _start_year(s) is not None and s.get('den') is not None]
     density_by_year_dc = []
-    for y in sorted({s['by'] for s in dc_dated}):
-        sub_all = [s['den'] for s in dc_dated if s['by'] == y]
-        sub_as = [s['den'] for s in dc_dated if s['by'] == y and s['rg'] == 'Asia']
-        sub_eu = [s['den'] for s in dc_dated if s['by'] == y and s['rg'] == 'Europe']
+    for y in sorted({_start_year(s) for s in dc_dated}):
+        sub_all = [s['den'] for s in dc_dated if _start_year(s) == y]
+        sub_as = [s['den'] for s in dc_dated if _start_year(s) == y and s['rg'] == 'Asia']
+        sub_eu = [s['den'] for s in dc_dated if _start_year(s) == y and s['rg'] == 'Europe']
         density_by_year_dc.append({
             'cohort': 'by 2017 or earlier' if y == 2017 else str(y),
             'year': y,
@@ -806,16 +813,24 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             f'window.FPV_TS={encode({"periods": q_periods, "byId": ts_by_id})};\n', encoding='utf8'
         )
         (dl / 'fpv_quarterly_timeseries.csv').write_bytes(q_path.read_bytes())
+    def export_val(s, key):
+        if s.get('cap') is None and s.get('dc') is not None:
+            if key == 'est':
+                return s['dc']
+            if key == 'den' and s.get('a'):
+                return round(s['dc'] / s['a'], 4)
+        return s.get(key)
+
     with (dl / 'fpv_systems.csv').open('w', newline='', encoding='utf-8-sig') as f:
         writer = csv.writer(f)
         writer.writerow([name for name, _ in COLS])
-        writer.writerows([[s.get(key, '') for _, key in COLS] for s in systems])
+        writer.writerows([['' if (v := export_val(s, key)) is None else v for _, key in COLS] for s in systems])
     features = []
     for feat, s in zip(matches['features'], systems):
         out = dict(feat)
         props = dict(feat['properties'])
         for name, key in COLS:
-            props.setdefault(name, s.get(key))
+            props.setdefault(name, export_val(s, key))
         out['properties'] = props
         features.append(out)
     (dl / 'fpv_systems.geojson').write_text(encode({'type': 'FeatureCollection', 'features': features}), encoding='utf8')

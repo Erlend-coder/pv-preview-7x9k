@@ -290,9 +290,9 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.015em;margin:
 .detail h3{font-size:19px;padding-right:32px;line-height:1.22;overflow-wrap:anywhere}
 .detail-sub{font-size:12.5px;color:var(--dim);margin:4px 0 12px}
 
-.detail-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.detail-metrics{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.95fr);gap:8px;margin-bottom:12px}
 .dm{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 7px}
-.dm b{display:block;font-family:var(--serif);font-size:15px;line-height:1.2;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm b{display:block;font-family:var(--serif);font-size:14px;line-height:1.2;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dm span{display:block;font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);margin-top:3px;line-height:1.25}
 
 .meter{height:5px;background:var(--bg2);border-radius:99px;overflow:hidden;margin-bottom:12px}
