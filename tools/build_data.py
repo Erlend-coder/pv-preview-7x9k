@@ -39,7 +39,7 @@ import re
 import statistics
 
 ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOT = 'v12 • quarterly Sentinel-2 + Sentinel-1 timing (5 Dec 2026)'
+SNAPSHOT = 'v13 • quarterly Sentinel-2 + Sentinel-1 timing (8 Dec 2026)'
 NAMES = {'Iran, Islamic Republic of': 'Iran', 'Korea, Republic of': 'South Korea',
          'Palestine, State of': 'Palestine', 'Russian Federation': 'Russia',
          'Syrian Arab Republic': 'Syria', 'Taiwan, Province of China': 'Taiwan',

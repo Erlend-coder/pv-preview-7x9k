@@ -74,6 +74,9 @@
 :root[data-theme="dark"] svg rect[fill="#1d6fa5"]{fill:#38bdf8}
 :root[data-theme="dark"] svg rect[fill="#0f766e"]{fill:#14b8a6}
 :root[data-theme="dark"] .covrow .tr u{background:#f1f5f9}
+:root[data-theme="dark"] .covrow.sel{background:rgba(56,189,248,.16)}
+:root[data-theme="dark"] .wcs-kpi,:root[data-theme="dark"] .wcs-pill,:root[data-theme="dark"] .water-empty{background:var(--card2);border-color:var(--line2)}
+:root[data-theme="dark"] #scatter .pt-hl{stroke:#f8fafc}
 :root[data-theme="dark"] .list button:hover{background:var(--bg2)}
 :root[data-theme="dark"] .list button.sel{background:rgba(56,189,248,.14)}
 :root[data-theme="dark"] .copy-mini{background:var(--surface);border-color:var(--line2);color:var(--text)}
@@ -384,6 +387,8 @@ svg.chart{width:100%;height:auto;display:block}
 svg.chart text{fill:var(--dim);font-family:var(--mono);font-size:11px}
 #scatter .pt{cursor:pointer}
 #scatter .pt:hover{fill-opacity:1;stroke:#0f172a;stroke-width:1.5}
+#scatter .pt-dim{pointer-events:auto}
+#scatter .pt-hl{stroke:#0f172a;stroke-width:1.2}
 
 .chart-wrap{position:relative}
 .chart-tip{position:absolute;z-index:20;pointer-events:none;background:rgba(255,255,255,.97);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.45;color:var(--text);box-shadow:0 10px 28px rgba(15,23,42,.15);white-space:nowrap}
@@ -404,13 +409,40 @@ svg.chart text{fill:var(--dim);font-family:var(--mono);font-size:11px}
 .svg-tip-close:hover{color:var(--text)}
 
 .covrows{display:flex;flex-direction:column;gap:7px}
-.covrow{display:grid;grid-template-columns:116px 1fr 48px;gap:10px;align-items:center;background:none;border:0;width:100%;padding:3px 2px;cursor:pointer;text-align:left;border-radius:6px}
+.covrow{display:grid;grid-template-columns:112px 1fr 84px;gap:10px;align-items:center;background:none;border:0;width:100%;padding:3px 6px;cursor:pointer;text-align:left;border-radius:6px;transition:background .12s}
 .covrow:hover{background:var(--bg2)}
+.covrow.sel{background:rgba(29,111,165,.12);box-shadow:inset 3px 0 0 var(--water)}
+.covrow.sel .l{font-weight:600;color:var(--water)}
 .covrow .l{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .covrow .tr{position:relative;height:12px;background:var(--bg2);border-radius:99px}
+.covrow .tr-empty{background:repeating-linear-gradient(-45deg,var(--bg2),var(--bg2) 4px,var(--line) 4px,var(--line) 5px)}
 .covrow .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--water)}
 .covrow .tr u{position:absolute;top:-3px;width:3px;height:18px;background:var(--fpv);border-radius:2px;transform:translateX(-1px)}
-.covrow .n{font-family:var(--mono);font-size:11px;color:var(--faint);text-align:right}
+.covrow .n{font-family:var(--mono);font-size:11px;color:var(--dim);text-align:right;white-space:nowrap}
+
+.water-head{max-width:none;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.water-scope-ctl{display:flex;align-items:center;gap:8px}
+#waterCountrySel{max-width:290px}
+.water-country-stats{margin-bottom:16px}
+.wcs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;min-height:44px}
+.wcs-title{font-family:var(--serif);font-size:20px;font-weight:600;color:var(--text);line-height:1.2}
+.wcs-sub{margin:3px 0 0;font-size:13px;color:var(--dim)}
+.wcs-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.wcs-close{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--dim);font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.wcs-close:hover{border-color:var(--water);color:var(--text);background:var(--bg2)}
+.wcs-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.wcs-kpi{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+.wcs-kpi span{display:block;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.wcs-kpi b{display:block;font-family:var(--serif);font-size:22px;font-weight:600;color:var(--text);margin-top:3px;line-height:1.15}
+.wcs-kpi small{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+.wcs-pills{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;min-height:28px}
+.wcs-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:12px;color:var(--dim)}
+.wcs-pill i{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.wcs-pill b{color:var(--text);font-weight:600;font-family:var(--mono);font-size:11.5px}
+
+#covMinSeg button{min-width:44px}
+.water-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:190px;padding:20px;border-radius:10px;background:var(--card2);border:1px dashed var(--line2);color:var(--dim);font-size:13px;line-height:1.5}
+.water-empty b{color:var(--text);font-weight:600;margin-bottom:4px}
 
 .largest{list-style:none;margin:0;padding:0;counter-reset:l}
 .largest li button{counter-increment:l;display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 4px;cursor:pointer;text-align:left;border-radius:6px}
@@ -524,7 +556,7 @@ a.dl-card:hover{text-decoration:none;border-color:var(--water);transform:transla
 
 @media (max-width:1000px){
   .grid-2,.grid-3,.dl-grid{grid-template-columns:1fr}
-  .steps,.story-grid{grid-template-columns:1fr 1fr}
+  .steps,.story-grid,.wcs-kpis{grid-template-columns:1fr 1fr}
   .kpis{grid-template-columns:repeat(2,1fr)}
   .links a:not(.btn){display:none}
 }
@@ -541,7 +573,9 @@ a.dl-card:hover{text-decoration:none;border-color:var(--water);transform:transla
 @media (max-width:640px){
   .steps,.story-grid{grid-template-columns:1fr}
   .bar{grid-template-columns:94px 1fr 62px}
-  .covrow{grid-template-columns:90px 1fr 44px}
+  .covrow{grid-template-columns:86px 1fr 74px}
+  .water-scope-ctl{width:100%}
+  #waterCountrySel{flex:1;max-width:none}
   .foot-right{text-align:left}
   .exp-select-wrap{display:none}
 }

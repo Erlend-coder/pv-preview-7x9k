@@ -303,9 +303,15 @@
 </section>
 
 <section id="water" class="block">
-  <div class="section-head">
+  <div class="section-head water-head">
     <h2>Host water bodies and surface coverage</h2>
+    <div class="water-scope-ctl">
+      <select id="waterCountrySel" class="exp-select exp-select-sm" aria-label="Filter water statistics by country"></select>
+      <button type="button" class="link-btn" id="waterCountryReset" hidden>Reset</button>
+    </div>
   </div>
+
+  <article class="card water-country-stats" id="waterCountryStats" aria-live="polite"></article>
 
   <div class="grid-3">
     <article class="card">
@@ -331,15 +337,21 @@
   <div class="grid-2">
     <article class="card">
       <h3>Water body size vs. surface coverage</h3>
-      <p class="cap">Host lake or reservoir area against share covered by FPV.</p>
+      <p class="cap" id="scatterNote">Host lake or reservoir area against share covered by FPV.</p>
       <div id="scatter"></div>
     </article>
     <article class="card">
       <div class="card-head">
         <h3>Water coverage by country</h3>
-        <button type="button" class="flip-btn" id="flipCov" title="Reverse order" aria-label="Reverse coverage order">↓</button>
+        <div class="card-ctl">
+          <div class="seg seg-sm seg-slide" role="group" aria-label="Country minimum water bodies" id="covMinSeg">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" data-v="15" class="on">≥15</button><button type="button" data-v="all">All</button>
+          </div>
+          <button type="button" class="flip-btn" id="flipCov" title="Reverse order" aria-label="Reverse coverage order">↓</button>
+        </div>
       </div>
-      <p class="cap">Mean (bar) and median (marker) surface coverage for countries with ≥15 host water bodies.</p>
+      <p class="cap" id="covNote">Mean (bar) and median (marker) surface coverage for countries with ≥15 host water bodies.</p>
       <div id="covCountry" class="covrows bars-scroll"></div>
     </article>
   </div>

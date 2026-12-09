@@ -1,4 +1,4 @@
-FLOATING PV ATLAS v12 - static website, December 2026 release
+FLOATING PV ATLAS v13 - static website, December 2026 release
 ============================================================================
 Upload the entire folder to any static host. No server or build step is required.
 For local preview, run: python3 -m http.server 8000 --bind 127.0.0.1
@@ -18,11 +18,11 @@ Folder
                       fpv_quarterly_clean.csv, notebook_stats.json, fpv_capacity_estimate.csv,
                       fpv_capacity_estimate_summary.json, osm_tags.json
   tools/              prepare_v6_timing.py, build_data.py, test_data.py (+ review/QA helpers)
-  CHANGELOG.txt       release history and v12 statistics
+  CHANGELOG.txt       release history and v13 statistics
   VALIDATION.txt      verification record
 
 Sources of this update
-  OSM extract & tags       5 Dec 2026 (1,522 mapped FPV systems across 65 countries, 9,765 ha)
+  OSM extract & tags       8 Dec 2026 (1,533 mapped FPV systems across 74 countries, 9,769 ha)
   Water matching           source/fpv_water_matches.geojson, downloads/fpv_water_bodies.geojson
   Quarterly timing         FPV_GEE_timing_v3.ipynb (Sentinel-2 + Sentinel-1, 2017 Q1 - 2026 Q4)
   Nameplate / density      source/fpv_capacity_estimate.csv, source/osm_tags.json
@@ -35,31 +35,32 @@ Rebuild from source (from the atlas folder)
 
 Capacity and DC-equivalent model
   Every system in the atlas has either a recorded OSM nameplate capacity or an area-based
-  estimate, never both (1,522 systems total; 9,765.45 ha total array footprint):
-    recorded    tagged in OpenStreetMap: 514 systems, 9,317.85 MW as reported (340 confirmed DC
-                at 7,423.41 MWp, 7 confirmed AC at 543.56 MWac, 167 DC/AC-unspecified at
-                1,350.88 MW); 9,648.62 MWp total after DC adjustment at 1.25x DC/AC.
-    estimated   no OSM tag: 1,008 systems, estimated from footprint area using a model trained
+  estimate, never both (1,533 systems total; 9,769.36 ha total array footprint):
+    recorded    tagged in OpenStreetMap: 521 systems, 9,325.96 MW as reported (344 confirmed DC
+                at 7,435.62 MWp, 8 confirmed AC at 547.81 MWac, 169 DC/AC-unspecified at
+                1,342.54 MW); 9,645.16 MWp total after DC adjustment at 1.25x DC/AC.
+    estimated   no OSM tag: 1,012 systems, estimated from footprint area using a model trained
                 only on confirmed-DC plants stratified by region, size class, and Sentinel-2
-                build year: 2,981.46 MWp total (vs. 2,892.13 MW in the legacy all-plant model).
-  Global DC-equivalent total at 1.25x DC/AC: 12,630.07 MWp (12.63 GWp, 90% CI 12.51-12.78 GWp).
-  Quarterly timeline: 40 quarters (2017 Q1: 151.69 MWp DC-eq -> 2026 Q4: 12,630.07 MWp DC-eq).
+                construction start year: 3,003.04 MWp total (vs. 2,909.41 MW in the all-plant
+                build-year model and 2,838.24 MW in the legacy snapshot model).
+  Global DC-equivalent total at 1.25x DC/AC: 12,648.20 MWp (12.65 GWp, 90% CI 12.48-12.79 GWp).
+  Quarterly timeline: 40 quarters (2017 Q1: 150.13 MWp DC-eq -> 2026 Q4: 12,648.20 MWp DC-eq).
   Annual benchmarks (mean of Q4 and next Q1) track SERIS private totals closely
   (e.g. 2017: 0.61 GWp vs. SERIS 0.79 GWp; 2024: 9.62 GWp vs. SERIS 9.69 GWp).
-  Validated against 66 known start dates (median error 0.0 yr, 95.5% within 1 year).
+  Validated against 67 known start dates (median error 0.0 yr, 95.5% within 1 year).
   Timing includes a manual relocation override for way_1512086067 (40 MWp, Huainan, China):
   main section completed Jan 2018 on the adjacent west pond and east section in Dec 2018 (2018 Q4),
   before relocation of the west-pond blocks to the mapped east pond in 2024 Q3-Q4.
 
 Coverage and host-water matching
-  Coverage = combined FPV area on a host water body / host-water area x 100 across 1,401 distinct
-  inland lakes and reservoirs (mean 33.0%, median 32.2%). Touching polygons of one water body
+  Coverage = combined FPV area on a host water body / host-water area x 100 across 1,409 distinct
+  inland lakes and reservoirs (mean 32.9%, median 32.0%). Touching polygons of one water body
   are merged into one host water (host_water_uid).
   Matching stages: 1 Overture water (1,299), 2 Overture aquaculture/salt pond (4),
   3 Overture ocean (29, distance to shore instead of coverage), 4 Overture wetland (2),
-  5 live OSM via Overpass (186); 2 unmatched. Display water outlines in data/water.js are
-  simplified (water bodies under 1 km2 unsimplified); downloads/fpv_water_bodies.geojson keeps
-  full source geometry.
+  5 live OSM (199, including 5 coastal/ocean sites); 0 unmatched. Display water outlines in
+  data/water.js are simplified (water bodies under 1 km2 unsimplified); downloads/fpv_water_bodies.geojson
+  keeps full source geometry.
 
 Before public release
   1. Remove <meta name="robots" content="noindex, nofollow"> in index.html (and update robots.txt).
@@ -86,7 +87,7 @@ Data dictionary (downloads/fpv_systems.csv & filtered browser export)
   size_class                  footprint size class (<0.2 ... >=200 ha)
   footprint                   generator polygon | plant outline | floaters
   build_start, build_quarter  first Sentinel-2/S1 15% onset quarter & 85% completion quarter
-  build_quarters, build_year  build duration in quarters & completion year (22 never detected)
+  build_quarters, build_year  build duration in quarters & completion year (26 never detected)
   multi_stage_build           True if multi-stage / expanded array detected
   s1_bridged_quarters         number of quarters bridged using Sentinel-1 radar
   mid_drop_s1_confirmed       True if a mid-timeline radar-confirmed area drop was detected

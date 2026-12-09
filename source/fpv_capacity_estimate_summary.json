@@ -1,12 +1,12 @@
 {
- "generated_utc": "2026-12-05T10:39:36.229410+00:00",
- "osm_base": "2026-12-05T00:00:00Z",
- "n_systems": 1523,
- "n_tagged": 514,
- "n_estimated": 1008,
- "tagged_mw": 9317.84903,
- "estimated_mw": 2839.93869,
- "total_mw": 12157.78772,
+ "generated_utc": "2026-12-08T20:59:52.011075+00:00",
+ "osm_base": "2026-12-08T00:00:00Z",
+ "n_systems": 1534,
+ "n_tagged": 521,
+ "n_estimated": 1012,
+ "tagged_mw": 9325.96303,
+ "estimated_mw": 2838.24199,
+ "total_mw": 12164.20502,
  "note": "One snapshot, as if all systems were installed at the same time. Untagged systems: footprint area x density of tagged systems of the same region and size.",
  "plausible_density_mw_ha": [
   0.3,
@@ -15,26 +15,30 @@
  "model": {
   "trend_mw_ha_at_10ha_and_per_decade": {
    "_global": [
-    1.2421313350178211,
-    0.07309759202392065
+    1.2761285974753662,
+    0.08046169164233827
    ],
    "Asia": [
-    1.157105053859755,
-    0.07686252988492745
+    1.1838424598354598,
+    0.09257751495970015
    ],
    "Europe": [
-    1.5140419586782252,
-    0.15933711606077888
+    1.5579503180991865,
+    0.15380678488203472
+   ],
+   "North America": [
+    1.437322962898961,
+    0.2264708630551835
    ]
   },
   "scale": {
-   "_global": 0.994573650074047,
-   "Africa": 1.3116726149091336,
-   "Asia": 0.9909335133449352,
-   "Europe": 1.008944568616376,
-   "Middle East": 1.0405667357362733,
-   "North America": 1.0200404365631008,
-   "South America": 1.120681600412702
+   "_global": 0.9823101194115518,
+   "Africa": 1.278891458171002,
+   "Asia": 0.9794236387315637,
+   "Europe": 0.9966606547856547,
+   "Middle East": 0.9966364738497447,
+   "North America": 1.001102076184128,
+   "South America": 1.0748376838840605
   }
  }
 }

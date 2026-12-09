@@ -1,38 +1,47 @@
-V12 VALIDATION - 7 December 2026 (5 Dec 2026 OSM extract)
-=========================================================
+V13 VALIDATION - 9 December 2026 (8 Dec 2026 fpv_timing_out_v3 + 9 Dec 2026 live OSM API v0.6)
+===================================================================================================
 
 PASS: python3 tools/prepare_v6_timing.py
-  1,500 / 1,522 dated systems (22 never detected), strictly monotonic quarterly series
-  (2017Q1 147.5 MW -> 2026Q4 12,225.7 MW), OSM start-date validation n=66 (median err +0.0 yr,
+  1,507 / 1,533 dated systems (26 never detected), strictly monotonic quarterly series
+  (2017Q1 147.7 MW -> 2026Q4 12,231.5 MW), OSM start-date validation n=67 (median err +0.0 yr,
   95.5% within 1 yr). Density model & annual table use construction start year (bs). Includes
-  manual 2018 Q4 relocation override for way_1512086067.
+  manual 2018 Q4 / 2024 Q3 relocation override for way_1512086067.
 
 PASS: python3 tools/build_data.py
-  1,522 systems / 65 countries / 9,765.45 ha mapped array area.
-  514 recorded OSM systems (9,317.85 MW as reported; 9,641.13 MWp DC-adjusted at 1.25x DC/AC)
-  and 1,008 area-estimated systems (3,010.71 MWp from the confirmed-DC start-year density model;
-  2,911.60 MW in the legacy all-plant column).
-  Global DC-equivalent total: 12.65 GWp (12,651.83 MWp, 90% CI 12.52-12.80 GWp).
+  1,533 systems / 74 countries / 9,769.36 ha mapped array area.
+  521 recorded OSM systems (9,325.96 MW as reported; 9,645.16 MWp DC-adjusted at 1.25x DC/AC)
+  and 1,012 area-estimated systems (3,003.04 MWp from the confirmed-DC start-year density model;
+  2,909.41 MW in the all-plant build-year column).
+  Global DC-equivalent total: 12.65 GWp (12,648.20 MWp, 90% CI 12.48-12.79 GWp).
 
 PASS: python3 tools/test_data.py
-  - System ids, areas, geometries, water classes, 1,663 water polygons, and 1,491 inland water
+  - System ids, areas, geometries, water classes, 1,672 water polygons, and 1,499 inland water
     outlines match source/fpv_water_matches.geojson and downloads/fpv_water_bodies.geojson.
+  - All 1,533 systems matched to host water or ocean (0 unmatched).
   - Every system is tagged or estimated (never both and never neither).
   - Downloads (fpv_systems.csv and fpv_systems.geojson) export confirmed-DC estimates (s['dc'])
     and implied MWp/ha power density for untagged systems, matching the map UI.
-  - Quarterly timeline (40 quarters, 2017Q1 - 2026Q4) and all 65 national timelines are strictly
+  - Quarterly timeline (40 quarters, 2017Q1 - 2026Q4) and all 74 national timelines are strictly
     monotonic and sum consistently for both reported and DC-equivalent capacity (12.65 GWp).
   - Deterministic byte-identical rebuild verified.
 
 PASS: node --check
   assets/app.js and assets/config.js pass syntax checks with exit code 0.
 
-PASS: Node UI & relocation verification (ALL_RELOCATION_CHECKS_PASSED)
-  - way_1512086067 assigned bh=2018Q4, by=2018, rel=2024Q3, removed from Multi-stage / expanded,
-    and removed from the 2024 Asia confirmed-DC cohort (min 2024 Asia density now 1.01 MWp/ha).
-  - Listed under Damage & removal ("Relocated · Unnamed system") with 2024 Q3 marker on #tsChart,
-    "Originally built: 2018 Q4" + Relocation note in #tsMeta, and Relocation row in #detail.
+PASS: Node data & delta verification (ALL_NODE_CHECKS_PASSED)
+  - FPV_META.n === 1533, countries === 74, osmExtractDate === '2026-12-08',
+    missingInlandOutlineN === 0.
+  - All 9 new countries (Armenia, Canada, French Polynesia, Georgia, Greece, Jamaica, Jordan,
+    Macao S.A.R, Malta) present in FPV_SYSTEMS and FPV_META.countryTimelines.
+  - way_1512086067 relocation override intact (bh='2018Q4', by=2018, rel='2024Q3', sd='2018').
+  - relation_22336257 updated to 21.48 ha and 46.8% host water coverage.
+  - relation_20145397 (4.25 MWac -> 5.3125 MWp DC-eq), relation_20622599 (6.0 MWp),
+    relation_20672615 (9.6 MWp), and way_1355184739 (estimated) verified.
+  - Country water coverage selector, always-visible Global/country statistics card, and
+    chart/list highlighting verified across Global + all 74 countries (inland, single-lake,
+    and ocean-only countries; zero NaN/undefined outputs across donut, histogram, scatter,
+    statistics card, and highlighted country list).
 
 Not re-run in this check:
   - tools/test_app.js (contains legacy v5 1,508-system assertions)
-  - Live browser visual inspection of all charts and mobile layout after the relocation update
+  - Live browser visual inspection of all charts and mobile layout

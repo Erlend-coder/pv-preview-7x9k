@@ -1,3 +1,67 @@
+FLOATING PV ATLAS v13 - CHANGELOG
+Updated 9 December 2026
+==========================================================
+
+Dataset, country & host-water expansion (built on v12 UI)
+  - Updated from refreshed fpv_timing_out_v3 (8 Dec 2026) and live OSM API v0.6 tags and
+    water/coastline matching for newly added and updated systems (including newly mapped ponds
+    and Swimsol ocean-coastline match on 9 Dec 2026).
+  - Systems: 1,533 across 74 countries (v12: 1,522 across 65 countries; +11 systems, +9 countries);
+    mapped FPV area: 9,769.4 ha (v12: 9,765.5 ha).
+  - 11 new systems added (bringing 9 new countries into the inventory plus additions in Spain and France):
+      * Armenia (new): way_1190651930 — Yerevan Lake Floating Solar Power Plant (0.16 ha, 156 kWp, lake/reservoir)
+      * Canada (new): way_1591300827 — Western University 7 kW Floatovoltaics Pilot (0.004 ha, 7 kW, pond 2.95% coverage)
+      * France: way_1591330301 — Akuo Mignot Hybrid Floating PV Plant, Martinique (1.72 ha, 3.63 MWp, reservoir)
+      * French Polynesia (new): relation_22868121 (0.03 ha, estimated, ocean nearshore 345 m)
+      * Georgia (new): way_1591464612 (0.20 ha, 216 kW, reservoir)
+      * Greece (new): way_1591466091 — SINN Power Ocean Hybrid Platform, Crete (0.07 ha, 80 kW, ocean nearshore 23 m)
+      * Jamaica (new): way_1591320740 (0.06 ha, 50 kWp, Mona Reservoir)
+      * Jordan (new): way_1591314766 (0.0003 ha, estimated, King Talal Dam reservoir)
+      * Macao S.A.R (new): way_1591475943 (0.55 ha, 200 kWp, ocean nearshore 35 m)
+      * Malta (new): way_1591470619 — MCAST Offshore Passive Photovoltaics (0.03 ha, 8 kW, ocean nearshore 214 m)
+      * Spain: relation_22863567, Tenerife (0.07 ha, estimated, reservoir)
+  - Existing system refinements:
+      * relation_22336257 (Drijvend zonnepark Skûlenboarch, Netherlands): polygon & area updated
+        20.46 ha -> 21.48 ha (host water coverage updated to 46.8%).
+      * relation_20622599: tagged capacity updated 4.402 MW -> 6.0 MWp.
+      * relation_20672615 (Centrale photovoltaïque de Lescheroux): tagged capacity updated 7.19 MWp -> 9.6 MWp.
+      * relation_20145397 (Centrale solaire de Carbonne 2): unit refined 4.25 MW -> 4.25 MWac (explicit AC).
+      * way_1355184739 (Zonnepark Everstekoog): tagged capacity removed in OSM (241 kWp -> yes), now estimated from area.
+      * way_1512086067: OSM start_date newly tagged 2018 (manual 2018 Q4 / 2024 Q3 relocation override retained).
+  - Capacity: 12,235.4 MW (12.24 GW) as reported (v12: 12.23 GW); 12,648.2 MWp (12.65 GWp)
+    DC-equivalent at 1.25x DC/AC (90% CI 12.48–12.79 GWp):
+      * Recorded in OSM: 521 systems, 9,326.0 MW as reported (76.2% of total; 9,645.2 MWp
+        DC-equivalent).
+      * Estimated from area: 1,012 systems, 2,909.4 MW as reported (23.8%; 3,003.0 MWp
+        DC-equivalent).
+      * As-reported 90% CI (refit + centered residuals): 12.12–12.37 GW.
+  - Capacity basis (DC vs. AC) tagging & model update:
+      * Explicit DC-tagged systems: 344 systems, 7,435.6 MW (v12: 340 systems, 7,423.4 MW).
+      * Explicit AC-tagged systems: 8 systems, 547.8 MW (v12: 7 systems, 543.6 MW).
+      * Unqualified tagged systems: 169 systems, 1,342.5 MW (v12: 167 systems, 1,350.9 MW).
+      * DC-only Huber density model retrained on 338 dated confirmed-DC plants using
+        construction start year (5-fold CV = 0.9994, residual sigma = 0.141).
+      * DC-only area model: 12.72 GWp (90% CI 12.45–12.99 GWp); Full DC-calibrated hybrid
+        (centered, size-stratified EM at 10 MW): 12.65 GWp at 1.25x ILR (12.55–12.69 GWp across
+        1.15x–1.30x), with 54.3% of unqualified MW (26 plants, 729.0 MW) inferred as likely AC.
+  - Quarterly timing (2017 Q1 – 2026 Q4): 1,507 dated systems (26 never detected); strictly
+    monotonic timeline from 147.7 MW (2017 Q1) to 12,235.4 MW (2026 Q4);
+    OSM start_date check: n=67, median error 0.0 yr, 95.5% within 1 yr; 15 S1+S2 mid-timeline drops.
+  - Host water bodies: 1,533 of 1,533 matched (1,483 lakes/reservoirs, 14 rivers/canals, 2 other
+    water, 34 ocean/sea, 0 unmatched — including newly mapped ponds for Western University
+    way_1591300827 and Brierly Basin way_1583895018, plus ocean nearshore 28.6 m match for
+    Swimsol Maldives way_1523514558); 1,672 water polygons, 1,643 inland polygons, 1,499 inland
+    outlines; 1,409 distinct lakes/reservoirs with mean coverage 32.9%, median 32.0%, max 100.0%.
+  - Interactive country water coverage UI: added a country selector and always-visible Water
+    coverage statistics card (showing Global stats by default to avoid layout shifts, and
+    per-country mean, median/IQR, min–max coverage, median water size / shore distance, and
+    water-class pills when a country is chosen), a ≥15 / All toggle and active-country
+    highlighting inside Water coverage by country, and synchronized filtering/highlighting across
+    Host water bodies, Coverage/Water size histogram, and Water body size vs. surface coverage
+    scatter charts.
+
+----------------------------------------------------------
+
 FLOATING PV ATLAS v12 - CHANGELOG
 Updated 5 December 2026
 ==========================================================

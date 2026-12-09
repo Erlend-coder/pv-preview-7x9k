@@ -678,7 +678,7 @@ def main():
     }
     (SRC / "notebook_stats.json").write_text(json.dumps(nb_stats, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print(f"Prepared v12 quarterly timing sources in '{SRC}':")
+    print(f"Prepared v13 quarterly timing sources in '{SRC}':")
     print(f"  dated: {int((comp >= 0).sum())} / {n} (never detected: {int(undated_mask.sum())})")
     print(f"  S1 post-onset bridged quarters: {int(bridged_cnt.sum())}, S1-vetoed glint spikes: {int(vetoed_cnt.sum())}")
     print(f"  S1+S2 mid-timeline drops: {int(dip_s1.sum())}")

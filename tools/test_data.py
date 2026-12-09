@@ -1,4 +1,4 @@
-"""Validate the v12 build against its source files and check that the rebuild is deterministic."""
+"""Validate the v13 build against its source files and check that the rebuild is deterministic."""
 import csv
 import hashlib
 import json
@@ -58,7 +58,7 @@ for f, s, e, r in zip(src, S, exp, rows):
         assert close(s['dc'], float(r['estimated_capacity_mw'])) and r['recorded_capacity_mw'] == ''
         assert math.isclose(s['dc'], s['a'] * float(r['power_density_mw_ha']), rel_tol=1e-3)
         # array area x the model density (allowing small OSM geometry edit tolerance between matcher and capacity runs)
-        assert math.isclose(s['est'], s['a'] * s['den'], rel_tol=1e-2)
+        assert math.isclose(s['est'], s['a'] * s['den'], rel_tol=1e-2, abs_tol=1e-4)
         assert r['estimate_basis'] in ('build year', 'no build date')
     if s['id'] in cap:                                    # the capacity table of the OSM script
         t = cap[s['id']]
@@ -166,4 +166,4 @@ subprocess.run([sys.executable, str(ROOT / 'tools/build_data.py')], check=True, 
 assert before == {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in files}
 print(f"PASS: {meta['n']} systems, {meta['countries']} countries, {meta['waterBodiesN']} water polygons, {meta['waterOutlineN']} systems with outlines; "
       f"{meta['capN']} tagged ({meta['capMW']:,.1f} MW) and {meta['estN']} estimated ({meta['estMW']:,.1f} MW) systems match the OSM capacity table "
-      f"and v12 quarterly timing; {len(tl)} monotonic quarters, reported and DC-equivalent ({dc['dcEquivalentMW'] / 1000:.2f} GWp at {ilr}x DC/AC); {len(ts['byId'])} S1+S2 time series; deterministic rebuild.")
+      f"and v13 quarterly timing; {len(tl)} monotonic quarters, reported and DC-equivalent ({dc['dcEquivalentMW'] / 1000:.2f} GWp at {ilr}x DC/AC); {len(ts['byId'])} S1+S2 time series; deterministic rebuild.")

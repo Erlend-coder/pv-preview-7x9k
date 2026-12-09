@@ -1,4 +1,4 @@
-/* Floating PV Atlas v12 — application code. No external libraries. */
+/* Floating PV Atlas v13 — application code. No external libraries. */
 (function () {
 'use strict';
 
@@ -1387,7 +1387,59 @@ function svgEl(W, H, inner, label) { return `<svg viewBox="0 0 ${W} ${H}" role="
     drawCap();
   });
 
-  /* donut: host water body type (from wk tags) */
+  /* ---------- Host water bodies & country coverage explorer ---------- */
+  let waterCountry = '', histMode = 'cov', covMinMode = '15', covAsc = false;
+  const quantile = (sorted, q) => {
+    if (!sorted.length) return null;
+    const i = q * (sorted.length - 1), lo = Math.floor(i), hi = Math.min(lo + 1, sorted.length - 1);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+  };
+  const fmtDistM = m => m == null ? '—' : m >= 1000 ? nf2.format(m / 1000) + ' km' : nf0.format(m) + ' m';
+
+  function summarizeWaterRows(list, label) {
+    const classes = { lake_or_reservoir: 0, river: 0, other_water: 0, ocean: 0, unmatched: 0 };
+    const covMap = new Map(), waMap = new Map(), oceanShores = [];
+    let areaHa = 0, capMW = 0, oceanNear = 0, oceanCoastal = 0, oceanOffshore = 0;
+    list.forEach(s => {
+      areaHa += s.a || 0;
+      capMW += (dc ? dcCapOf(s) : capOf(s)) || 0;
+      const cl = s.cl || 'unmatched';
+      classes[cl] = (classes[cl] || 0) + 1;
+      if (cl === 'lake_or_reservoir' && s.wu) {
+        if (validCoverage(s)) covMap.set(s.wu, s.cov);
+        if (s.wa > 0) waMap.set(s.wu, s.wa);
+      }
+      if (cl === 'ocean' && Number.isFinite(s.sh)) {
+        oceanShores.push(s.sh);
+        if (s.sh < 1000) oceanNear += 1;
+        else if (s.sh < 10000) oceanCoastal += 1;
+        else oceanOffshore += 1;
+      }
+    });
+    const distinctCov = [...covMap.values()].sort((x, y) => x - y);
+    const distinctWa = [...waMap.values()].sort((x, y) => x - y);
+    oceanShores.sort((x, y) => x - y);
+    const n = distinctCov.length, ns = oceanShores.length;
+    return {
+      c: label, systems: list.length, areaHa, capMW, classes, distinctCov, n,
+      mn: mean(distinctCov), md: median(distinctCov),
+      min: n ? distinctCov[0] : null, max: n ? distinctCov[n - 1] : null,
+      q25: quantile(distinctCov, 0.25), q75: quantile(distinctCov, 0.75),
+      distinctWa, medWa: median(distinctWa), totWa: distinctWa.reduce((x, y) => x + y, 0),
+      oceanShores, medShore: median(oceanShores), meanShore: mean(oceanShores),
+      minShore: ns ? oceanShores[0] : null, maxShore: ns ? oceanShores[ns - 1] : null,
+      oceanNear, oceanCoastal, oceanOffshore,
+    };
+  }
+
+  const byCountryGroups = new Map();
+  S.forEach(s => { if (s.cn) { if (!byCountryGroups.has(s.cn)) byCountryGroups.set(s.cn, []); byCountryGroups.get(s.cn).push(s); } });
+  const countryWaterMap = new Map();
+  byCountryGroups.forEach((list, c) => countryWaterMap.set(c, summarizeWaterRows(list, c)));
+  const allWaterRows = [...countryWaterMap.values()];
+  const globalWaterStats = summarizeWaterRows(S, 'Global');
+  const globalMeanCov = globalWaterStats.mn;
+
   function waterTypeOf(s) {
     const cl = s.cl || '', wk = (s.wk || '').toLowerCase();
     if (cl === 'ocean' || wk === 'ocean') return 'Marine / sea';
@@ -1407,31 +1459,44 @@ function svgEl(W, H, inner, label) { return `<svg viewBox="0 0 ${W} ${H}" role="
     ['Other tagged', '#d97706'],
     ['Unspecified freshwater', '#cbd5e1'],
   ];
-  {
+
+  function drawWaterDonut(cn = '') {
+    const pool = cn ? S.filter(s => s.cn === cn) : S;
     const counts = new Map(TYPE_SPEC.map(([k]) => [k, 0]));
-    S.forEach(s => { const k = waterTypeOf(s); counts.set(k, (counts.get(k) || 0) + 1); });
+    pool.forEach(s => { const k = waterTypeOf(s); counts.set(k, (counts.get(k) || 0) + 1); });
     const rows = TYPE_SPEC.filter(([k]) => counts.get(k) > 0);
-    const tot = S.length, R = 70, C = 2 * Math.PI * R; let off = 0;
+    const tot = pool.length || 1, R = 70, C = 2 * Math.PI * R; let off = 0;
     const segs = rows.map(([k, col]) => {
-      const v = counts.get(k), len = v / tot * C, l2 = Math.max(len - 2, .5);
-      const seg = `<circle r="${R}" cx="100" cy="100" fill="none" stroke="${col}" stroke-width="24" stroke-dasharray="${l2} ${C - l2}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"><title>${k}: ${nf0.format(v)} (${(v / tot * 100).toFixed(1)}%)</title></circle>`;
+      const v = counts.get(k), len = v / tot * C, l2 = rows.length === 1 ? C : Math.max(len - 2, .5);
+      const seg = `<circle r="${R}" cx="100" cy="100" fill="none" stroke="${col}" stroke-width="24" stroke-dasharray="${l2} ${Math.max(0, C - l2)}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"><title>${k}: ${nf0.format(v)} (${(v / tot * 100).toFixed(1)}%)</title></circle>`;
       off += len;
       return seg;
     });
-    const tagged = tot - (counts.get('Unspecified freshwater') || 0);
+    const tagged = pool.length - (counts.get('Unspecified freshwater') || 0);
     $('#donut').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Host water bodies by type">${segs.join('')}
         <text x="100" y="98" text-anchor="middle" style="font:600 28px Fraunces,serif;fill:var(--text)">${Math.round(tagged / tot * 100)}%</text>
         <text x="100" y="118" text-anchor="middle" style="font:500 9.5px 'JetBrains Mono',monospace;fill:var(--dim);letter-spacing:.08em">TYPE TAGGED</text></svg>
       <div class="donut-legend">${rows.map(([k, col]) => `<div><i style="background:${col}"></i>${k}<em>${nf0.format(counts.get(k))} · ${(counts.get(k) / tot * 100).toFixed(1)}%</em></div>`).join('')}</div>`;
+    setTxt('#donutNote', cn ? `${cn}: ${nf0.format(pool.length)} ${pool.length === 1 ? 'system' : 'systems'} by water type.` : 'Systems by OpenStreetMap / Overture water type.');
   }
 
   /* distribution histogram: Coverage vs Water size */
-  function drawWaterHist(mode = 'cov') {
+  function drawWaterHist(mode = 'cov', cn = '') {
     const W = 640, H = 264, L = 38, Rr = 12, T = 34, B = 34;
+    const pool = cn ? S.filter(s => s.cn === cn) : S;
+    const cw = cn ? countryWaterMap.get(cn) : null;
+    const yStepFor = mx => mx <= 5 ? 1 : mx <= 12 ? 2 : mx <= 25 ? 5 : mx <= 50 ? 10 : mx <= 100 ? 25 : mx <= 250 ? 50 : 100;
+
     if (mode === 'size') {
       const distinctWa = new Map();
-      S.forEach(s => { if (s.cl === 'lake_or_reservoir' && s.wu && s.wa > 0) distinctWa.set(s.wu, s.wa); });
+      pool.forEach(s => { if (s.cl === 'lake_or_reservoir' && s.wu && s.wa > 0) distinctWa.set(s.wu, s.wa); });
       const areas = [...distinctWa.values()], md = median(areas);
+      if (!areas.length) {
+        const extra = cw && cw.classes.ocean ? `${cw.classes.ocean} coastal/ocean ${cw.classes.ocean === 1 ? 'site' : 'sites'} (median ${fmtDistM(cw.medShore)} offshore).` : 'Only river, canal, or open-sea systems in this country.';
+        $('#hist').innerHTML = `<div class="water-empty"><b>No inland lake or reservoir area data for ${esc(cn || 'this scope')}</b><span>${esc(extra)}</span></div>`;
+        setTxt('#histNote', `${cn}: 0 inland lakes or reservoirs.`);
+        return;
+      }
       const edges = [
         { lbl: '<1', min: 0, max: 1 },
         { lbl: '1–2', min: 1, max: 2 },
@@ -1444,12 +1509,12 @@ function svgEl(W, H, inner, label) { return `<svg viewBox="0 0 ${W} ${H}" role="
       ];
       const bins = edges.map(e => areas.filter(a => a >= e.min && a < e.max).length);
       const bw = (W - L - Rr) / bins.length, mx = Math.max(...bins);
-      const step = mx <= 100 ? 25 : mx <= 250 ? 50 : 100, yMax = Math.ceil(mx / step) * step || step;
+      const step = yStepFor(mx), yMax = Math.ceil(mx / step) * step || step;
       const Y = v => T + (1 - v / yMax) * (H - T - B);
       let svg = `<text x="2" y="${T - 14}" text-anchor="start" style="fill:#64748b;font-size:9.5px">Water bodies</text>`;
       for (let v = 0; v <= yMax; v += step) svg += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
       bins.forEach((v, i) => {
-        svg += `<rect x="${L + i * bw + 5}" y="${Y(v)}" width="${bw - 10}" height="${H - B - Y(v)}" rx="4" fill="url(#hg)"><title>${edges[i].lbl} ha: ${nf0.format(v)} water bodies (${(v / areas.length * 100).toFixed(1)}%)</title></rect>`;
+        svg += `<rect x="${L + i * bw + 5}" y="${Y(v)}" width="${bw - 10}" height="${H - B - Y(v)}" rx="4" fill="url(#hg)"><title>${edges[i].lbl} ha: ${nf0.format(v)} water ${v === 1 ? 'body' : 'bodies'} (${(v / areas.length * 100).toFixed(1)}%)</title></rect>`;
         svg += `<text x="${L + i * bw + bw / 2}" y="${H - B + 16}" text-anchor="middle">${edges[i].lbl}</text>`;
       });
       if (md != null) {
@@ -1457,52 +1522,206 @@ function svgEl(W, H, inner, label) { return `<svg viewBox="0 0 ${W} ${H}" role="
         if (bi >= 0) {
           const e = edges[bi], frac = e.max < Infinity ? (md - e.min) / (e.max - e.min) : 0.5;
           const mxPos = L + (bi + clamp(frac, 0.1, 0.9)) * bw;
+          const anchorEnd = bi >= edges.length - 2;
           svg += `<line x1="${mxPos.toFixed(1)}" x2="${mxPos.toFixed(1)}" y1="${T - 8}" y2="${H - B}" stroke="#c2410c" stroke-width="1.8" stroke-dasharray="4 4"/>`
-            + `<text x="${(mxPos + 6).toFixed(1)}" y="${T - 12}" text-anchor="start" style="fill:#c2410c">median ${fmtArea(md)}</text>`;
+            + `<text x="${(mxPos + (anchorEnd ? -6 : 6)).toFixed(1)}" y="${T - 12}" text-anchor="${anchorEnd ? 'end' : 'start'}" style="fill:#c2410c">${areas.length === 1 ? 'area' : 'median'} ${fmtArea(md)}</text>`;
         }
       }
       svg += `<text x="${(L + W - Rr) / 2}" y="${H - 2}" text-anchor="middle">Host water body area (ha)</text>`;
       $('#hist').innerHTML = svgEl(W, H, `<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d6fa5"/></linearGradient></defs>${svg}`, 'Histogram of host water body size');
-      $('#histNote').textContent = `Surface area of ${nf0.format(areas.length)} host lakes & reservoirs (median ${fmtArea(md)}).`;
+      $('#histNote').textContent = `${cn ? cn + ': s' : 'S'}urface area of ${nf0.format(areas.length)} host ${areas.length === 1 ? 'lake or reservoir' : 'lakes & reservoirs'} (median ${fmtArea(md)}).`;
       return;
     }
-    const cov = distinctCoverage(S), mn = mean(cov), md = median(cov);
+
+    const cov = distinctCoverage(pool), mn = mean(cov), md = median(cov);
+    if (!cov.length) {
+      const extra = cw && cw.classes.ocean ? `${cw.classes.ocean} coastal/ocean ${cw.classes.ocean === 1 ? 'site' : 'sites'} (median ${fmtDistM(cw.medShore)} offshore — open sea has no coverage ratio).` : 'Only river, canal, or open-sea systems in this country.';
+      $('#hist').innerHTML = `<div class="water-empty"><b>No lake or reservoir coverage data for ${esc(cn || 'this scope')}</b><span>${esc(extra)}</span></div>`;
+      setTxt('#histNote', `${cn}: 0 lakes or reservoirs with a surface coverage ratio.`);
+      return;
+    }
     const bins = new Array(10).fill(0); cov.forEach(v => bins[clamp(Math.floor(v / 10), 0, 9)]++);
     const bw = (W - L - Rr) / 10, mx = Math.max(...bins);
-    const step = mx <= 100 ? 25 : mx <= 250 ? 50 : 100, yMax = Math.ceil(mx / step) * step || step;
+    const step = yStepFor(mx), yMax = Math.ceil(mx / step) * step || step;
     const X = v => L + v / 100 * (W - L - Rr), Y = v => T + (1 - v / yMax) * (H - T - B);
     let svg = '';
     svg += `<text x="2" y="${T - 14}" text-anchor="start" style="fill:#64748b;font-size:9.5px">Water bodies</text>`;
     for (let v = 0; v <= yMax; v += step) svg += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
     bins.forEach((v, i) => {
-      svg += `<rect x="${L + i * bw + 4}" y="${Y(v)}" width="${bw - 8}" height="${H - B - Y(v)}" rx="4" fill="url(#hg)"><title>${i * 10}–${i * 10 + 10}%: ${v} water bodies</title></rect>`;
+      svg += `<rect x="${L + i * bw + 4}" y="${Y(v)}" width="${bw - 8}" height="${H - B - Y(v)}" rx="4" fill="url(#hg)"><title>${i * 10}–${i * 10 + 10}%: ${v} water ${v === 1 ? 'body' : 'bodies'}</title></rect>`;
       svg += `<text x="${L + i * bw + bw / 2}" y="${H - B + 16}" text-anchor="middle">${i * 10}–${i * 10 + 10}</text>`;
     });
-    const lab = (v, name, col, dy) => `<line x1="${X(v)}" x2="${X(v)}" y1="${T - 8}" y2="${H - B}" stroke="${col}" stroke-width="1.8" stroke-dasharray="4 4"/><text x="${X(v) + (v > 70 ? -6 : 6)}" y="${T - 14 + dy}" text-anchor="${v > 70 ? 'end' : 'start'}" style="fill:${col}">${name} ${v.toFixed(1)}%</text>`;
-    if (mn != null) svg += lab(md, 'median', '#c2410c', 0) + lab(mn, 'mean', '#1d6fa5', 14);
+    const lab = (v, name, col, dy) => `<line x1="${X(v)}" x2="${X(v)}" y1="${T - 8}" y2="${H - B}" stroke="${col}" stroke-width="1.8" stroke-dasharray="4 4"/><text x="${X(v) + (v > 70 ? -6 : 6)}" y="${T - 14 + dy}" text-anchor="${v > 70 ? 'end' : 'start'}" style="fill:${col}">${name} ${fmtPct(v)}</text>`;
+    if (cov.length === 1) svg += lab(cov[0], 'coverage', '#1d6fa5', 6);
+    else if (mn != null) svg += lab(md, 'median', '#c2410c', 0) + lab(mn, 'mean', '#1d6fa5', 14);
     svg += `<text x="${(L + W - Rr) / 2}" y="${H - 2}" text-anchor="middle">Coverage of water surface (%)</text>`;
     $('#hist').innerHTML = svgEl(W, H, `<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d6fa5"/></linearGradient></defs>${svg}`, 'Histogram of water-surface coverage');
-    $('#histNote').textContent = `Share of water surface covered across ${nf0.format(META.coverage.distinctN)} lakes & reservoirs (mean ${fmtPct(mn)}, median ${fmtPct(md)}).`;
+    $('#histNote').textContent = `${cn ? cn + ': s' : 'S'}hare of water surface covered across ${nf0.format(cov.length)} ${cov.length === 1 ? 'lake or reservoir' : 'lakes & reservoirs'} (mean ${fmtPct(mn)}, median ${fmtPct(md)}).`;
   }
-  drawWaterHist('cov');
+
+  function renderWaterCountryStats(cn) {
+    const box = $('#waterCountryStats');
+    if (!box) return;
+    const isCountry = !!(cn && countryWaterMap.has(cn));
+    const r = isCountry ? countryWaterMap.get(cn) : globalWaterStats;
+    box.hidden = false;
+    const hasLakes = r.n > 0;
+    const diff = isCountry && hasLakes && globalMeanCov != null ? r.mn - globalMeanCov : null;
+    const cmpTxt = !isCountry
+      ? `across ${nf0.format(allWaterRows.length)} countries`
+      : diff == null ? 'no inland lakes/reservoirs'
+      : Math.abs(diff) < 0.05 ? `≈ global mean (${fmtPct(globalMeanCov)})`
+      : `${diff > 0 ? '+' : '−'}${nf1.format(Math.abs(diff))} pp vs. global (${fmtPct(globalMeanCov)})`;
+    const iqrTxt = !hasLakes ? '—'
+      : r.n >= 4 && r.q25 != null && r.q75 != null ? `IQR ${fmtPct(r.q25)} – ${fmtPct(r.q75)}`
+      : `${nf0.format(r.n)} distinct ${r.n === 1 ? 'lake/reservoir' : 'lakes/reservoirs'}`;
+    const minMaxVal = hasLakes ? (r.n === 1 ? fmtPct(r.min) : `${fmtPct(r.min)} – ${fmtPct(r.max)}`) : '—';
+    const minMaxSub = hasLakes ? `across ${nf0.format(r.n)} distinct ${r.n === 1 ? 'body' : 'bodies'}` : '0 distinct lakes/reservoirs';
+    const oceanOnly = !hasLakes && r.classes.ocean > 0;
+    const singleShore = r.oceanShores.length === 1;
+    const kpi4Lbl = oceanOnly ? (singleShore ? 'Distance to shore' : 'Median shore distance') : 'Median water size';
+    const kpi4Val = oceanOnly ? fmtDistM(r.medShore) : (r.medWa != null ? fmtArea(r.medWa) : '—');
+    const kpi4Sub = oceanOnly
+      ? (singleShore ? '1 ocean site' : `range ${fmtDistM(r.minShore)} – ${fmtDistM(r.maxShore)} · mean ${fmtDistM(r.meanShore)}`)
+      : (r.totWa > 0 ? `total host water ${fmtArea(r.totWa)}` : `${nf0.format(r.systems)} ${r.systems === 1 ? 'system' : 'systems'}`);
+
+    const pills = [
+      ['lake_or_reservoir', 'Lakes/reservoirs', r.classes.lake_or_reservoir],
+      ['river', 'Rivers/canals', r.classes.river],
+      ['other_water', 'Other water', r.classes.other_water],
+      ['ocean', 'Ocean/sea', r.classes.ocean],
+      ['unmatched', 'Unmatched', r.classes.unmatched],
+    ].filter(([, , v]) => v > 0).map(([k, lbl, v]) => {
+      let extra = '', tip = '';
+      if (k === 'ocean' && r.oceanShores.length) {
+        const parts = [];
+        if (r.oceanNear) parts.push(`${r.oceanNear} near`);
+        if (r.oceanCoastal) parts.push(`${r.oceanCoastal} coastal`);
+        if (r.oceanOffshore) parts.push(`${r.oceanOffshore} offshore`);
+        if (r.oceanShores.length > 1) {
+          extra = ` · ${parts.join(', ')} · med ${fmtDistM(r.medShore)} (range ${fmtDistM(r.minShore)} – ${fmtDistM(r.maxShore)})`;
+          tip = ` title="${esc(`Shore distance: median ${fmtDistM(r.medShore)}, mean ${fmtDistM(r.meanShore)}, min ${fmtDistM(r.minShore)}, max ${fmtDistM(r.maxShore)}`)}"`;
+        } else {
+          extra = ` · ${parts.join(', ')} · ${fmtDistM(r.medShore)} from shore`;
+        }
+      }
+      return `<span class="wcs-pill"${tip}><i style="background:${CLASSES[k].color}"></i>${lbl}: <b>${nf0.format(v)}</b>${esc(extra)}</span>`;
+    }).join('');
+
+    const subPrefix = isCountry ? '' : `${nf0.format(allWaterRows.length)} countries · `;
+    const actionsHtml = isCountry
+      ? `<button type="button" class="btn btn-small btn-ghost" id="wcsMapBtn">Show on map ↗</button>
+         <button type="button" class="wcs-close" id="wcsCloseBtn" title="Back to global water statistics" aria-label="Back to global water statistics">×</button>`
+      : '';
+
+    box.innerHTML = `
+      <div class="wcs-head">
+        <div>
+          <h3 class="wcs-title">${esc(r.c)} — water coverage statistics</h3>
+          <p class="wcs-sub">${subPrefix}${nf0.format(r.systems)} ${r.systems === 1 ? 'system' : 'systems'} · ${fmtArea(r.areaHa)} FPV array · ${capTxt(r.capMW)}</p>
+        </div>
+        <div class="wcs-actions">${actionsHtml}</div>
+      </div>
+      <div class="wcs-kpis">
+        <div class="wcs-kpi"><span>Mean coverage</span><b>${fmtPct(r.mn)}</b><small>${esc(cmpTxt)}</small></div>
+        <div class="wcs-kpi"><span>Median coverage</span><b>${fmtPct(r.md)}</b><small>${esc(iqrTxt)}</small></div>
+        <div class="wcs-kpi"><span>Min – Max coverage</span><b>${minMaxVal}</b><small>${esc(minMaxSub)}</small></div>
+        <div class="wcs-kpi"><span>${kpi4Lbl}</span><b>${kpi4Val}</b><small>${esc(kpi4Sub)}</small></div>
+      </div>
+      <div class="wcs-pills">${pills}</div>
+    `;
+    if (isCountry) {
+      $('#wcsMapBtn')?.addEventListener('click', () => goCountry(r.c));
+      $('#wcsCloseBtn')?.addEventListener('click', () => setWaterCountry(''));
+    }
+  }
+
+  /* coverage by country (≥15 / All toggle + highlight + flippable) */
+  function drawCovCountry() {
+    let list = covMinMode === '15'
+      ? allWaterRows.filter(r => r.n >= 15 || r.c === waterCountry)
+      : allWaterRows;
+
+    const withCov = list.filter(r => r.n > 0).sort((a, b) => covAsc ? (a.mn - b.mn) : (b.mn - a.mn));
+    const noCov = list.filter(r => r.n === 0).sort((a, b) => (b.systems - a.systems) || a.c.localeCompare(b.c));
+    const ordered = [...withCov, ...noCov];
+
+    const el = $('#covCountry');
+    el.innerHTML = ordered.map(r => {
+      const selCls = r.c === waterCountry ? ' sel' : '';
+      const pressed = r.c === waterCountry ? 'true' : 'false';
+      if (r.n === 0) {
+        const kindLbl = r.classes.ocean ? 'ocean' : r.classes.river ? 'river' : r.classes.other_water ? 'other' : 'unmatched';
+        return `<button type="button" class="covrow${selCls}" data-c="${esc(r.c)}" aria-pressed="${pressed}" title="${esc(r.c)}: ${r.systems} ${kindLbl} ${r.systems === 1 ? 'system' : 'systems'} (no inland lake/reservoir coverage)"><span class="l">${esc(r.c)}</span><span class="tr tr-empty"></span><span class="n">${kindLbl} · n=${r.systems}</span></button>`;
+      }
+      return `<button type="button" class="covrow${selCls}" data-c="${esc(r.c)}" aria-pressed="${pressed}" title="Mean ${fmtPct(r.mn)}, median ${fmtPct(r.md)} (${r.n} distinct)"><span class="l">${esc(r.c)}</span><span class="tr"><i style="width:${clamp(r.mn, 0, 100)}%"></i><u style="left:${clamp(r.md, 0, 100)}%"></u></span><span class="n">${fmtPct(r.mn)} · n=${r.n}</span></button>`;
+    }).join('');
+
+    if (waterCountry) {
+      const selRow = el.querySelector('.covrow.sel');
+      if (selRow) el.scrollTop = Math.max(0, selRow.offsetTop - el.clientHeight / 2 + selRow.offsetHeight / 2);
+    }
+
+    const selStats = waterCountry ? countryWaterMap.get(waterCountry) : null;
+    if (covMinMode === '15') {
+      const pinned = selStats && selStats.n < 15 ? ` + ${waterCountry} highlighted` : '';
+      setTxt('#covNote', `Mean (bar) and median (marker) surface coverage for ${nf0.format(ordered.filter(r => r.n >= 15).length)} countries with ≥15 host water bodies${pinned}.`);
+    } else {
+      setTxt('#covNote', `All ${nf0.format(ordered.length)} countries (${nf0.format(withCov.length)} with inland lakes/reservoirs). Click any country to inspect.`);
+    }
+    return ordered;
+  }
+
+  function populateWaterCountrySelect() {
+    const sel = $('#waterCountrySel');
+    if (!sel) return;
+    const sorted = [...allWaterRows].sort((a, b) => (b.systems - a.systems) || a.c.localeCompare(b.c));
+    sel.innerHTML = `<option value="">Global (${nf0.format(allWaterRows.length)} countries · ${nf0.format(S.length)} systems)</option>`
+      + sorted.map(r => {
+        const tail = r.n > 0 ? `${fmtPct(r.mn)} avg` : (r.classes.ocean ? 'ocean' : 'river');
+        return `<option value="${esc(r.c)}">${esc(r.c)} · n=${r.systems} · ${tail}</option>`;
+      }).join('');
+  }
+
+  function setWaterCountry(cn = '') {
+    waterCountry = cn && countryWaterMap.has(cn) ? cn : '';
+    const sel = $('#waterCountrySel'), rst = $('#waterCountryReset');
+    if (sel) sel.value = waterCountry;
+    if (rst) rst.hidden = !waterCountry;
+    renderWaterCountryStats(waterCountry);
+    drawWaterDonut(waterCountry);
+    drawWaterHist(histMode, waterCountry);
+    scatterChart(waterCountry);
+    drawCovCountry();
+  }
+  window.__setWaterCountry = setWaterCountry;
+
+  populateWaterCountrySelect();
+  renderWaterCountryStats('');
+  drawWaterDonut('');
+  drawWaterHist('cov', '');
+  drawCovCountry();
+
+  $('#waterCountrySel')?.addEventListener('change', e => setWaterCountry(e.target.value));
+  $('#waterCountryReset')?.addEventListener('click', () => setWaterCountry(''));
   $('#histScopeSeg')?.addEventListener('click', e => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
-    const mode = b.dataset.v;
+    histMode = b.dataset.v;
     $$('#histScopeSeg button').forEach(x => x.classList.toggle('on', x === b));
-    $('#histScopeSeg').classList.toggle('is-right', mode === 'size');
-    drawWaterHist(mode);
+    $('#histScopeSeg').classList.toggle('is-right', histMode === 'size');
+    drawWaterHist(histMode, waterCountry);
   });
-
-  /* coverage by country (scrollable + flippable) */
-  const byC = new Map(); S.forEach(s => { if (s.cl === 'lake_or_reservoir' && s.wu && validCoverage(s)) { if (!byC.has(s.cn)) byC.set(s.cn, new Map()); byC.get(s.cn).set(s.wu, s.cov); } });
-  const rows = [...byC].map(([c, m]) => { const v = [...m.values()]; return { c, n: v.length, mn: mean(v), md: median(v) }; }).filter(r => r.n >= 15).sort((a, b) => b.mn - a.mn);
-  let covAsc = false;
-  function drawCovCountry() {
-    const list = covAsc ? [...rows].reverse() : rows;
-    $('#covCountry').innerHTML = list.map(r => `<button type="button" class="covrow" data-c="${esc(r.c)}" title="Mean ${r.mn.toFixed(1)}%, median ${r.md.toFixed(1)}%"><span class="l">${esc(r.c)}</span><span class="tr"><i style="width:${clamp(r.mn, 0, 100)}%"></i><u style="left:${clamp(r.md, 0, 100)}%"></u></span><span class="n">n=${r.n}</span></button>`).join('');
-  }
-  drawCovCountry();
-  $('#covCountry').addEventListener('click', e => { const b = e.target.closest('.covrow'); if (b) goCountry(b.dataset.c); });
+  $('#covMinSeg')?.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    covMinMode = b.dataset.v;
+    $$('#covMinSeg button').forEach(x => x.classList.toggle('on', x === b));
+    $('#covMinSeg').classList.toggle('is-right', covMinMode === 'all');
+    drawCovCountry();
+  });
+  $('#covCountry')?.addEventListener('click', e => {
+    const b = e.target.closest('.covrow'); if (!b) return;
+    setWaterCountry(b.dataset.c === waterCountry ? '' : b.dataset.c);
+  });
   $('#flipCov')?.addEventListener('click', e => {
     covAsc = !covAsc;
     e.currentTarget.textContent = covAsc ? '↑' : '↓';
@@ -1617,7 +1836,7 @@ function timelineChart() {
     : `Installed capacity per ${unit} from satellite detections.`;
 }
 
-function scatterChart() {
+function scatterChart(cn = '') {
   const m = new Map(); S.forEach(s => { if (s.cl === 'lake_or_reservoir' && s.wu && validCoverage(s) && s.wa > 0) m.set(s.wu, s); });
   const pts = [...m.values()]; if (!pts.length) return;
   const W = 560, H = 315, L = 44, R = 14, T = 14, B = 40, lx0 = -1, lx1 = 5;
@@ -1626,9 +1845,20 @@ function scatterChart() {
   for (let c = 0; c <= 100; c += 25) s += `<line x1="${L}" x2="${W - R}" y1="${Y(c)}" y2="${Y(c)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${Y(c) + 4}" text-anchor="end">${c}%</text>`;
   ['0.1', '1', '10', '100', '1k', '10k', '100k'].forEach((t, i) => s += `<text x="${X(Math.pow(10, lx0 + i))}" y="${H - 22}" text-anchor="middle">${t}</text>`);
   s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">Water body area (ha, log scale)</text>`;
-  pts.forEach(p => s += `<circle class="pt" data-id="${esc(p.id)}" cx="${X(p.wa).toFixed(1)}" cy="${Y(p.cov).toFixed(1)}" r="3.1" fill="${covColor(p.cov)}" fill-opacity=".68"><title>${esc(p.wn || 'Unnamed water')} · ${esc(p.cn)} · ${fmtArea(p.wa)} · ${fmtPct(p.cov)} covered</title></circle>`);
+  const ptSvg = (p, cls, rad, op) => `<circle class="${cls}" data-id="${esc(p.id)}" cx="${X(p.wa).toFixed(1)}" cy="${Y(p.cov).toFixed(1)}" r="${rad}" fill="${covColor(p.cov)}" fill-opacity="${op}"><title>${esc(p.wn || 'Unnamed water')} · ${esc(p.cn)} · ${fmtArea(p.wa)} · ${fmtPct(p.cov)} covered</title></circle>`;
+  const hi = cn ? pts.filter(p => p.cn === cn) : [];
+  if (cn) {
+    pts.filter(p => p.cn !== cn).forEach(p => { s += ptSvg(p, 'pt pt-dim', '2.3', '.14'); });
+    hi.forEach(p => { s += ptSvg(p, 'pt pt-hl', '4.6', '.95'); });
+    setTxt('#scatterNote', hi.length
+      ? `${cn}: ${nf0.format(hi.length)} host ${hi.length === 1 ? 'lake/reservoir' : 'lakes/reservoirs'} highlighted against global distribution.`
+      : `No lake or reservoir points for ${cn}; showing global distribution.`);
+  } else {
+    pts.forEach(p => { s += ptSvg(p, 'pt', '3.1', '.68'); });
+    setTxt('#scatterNote', 'Host lake or reservoir area against share covered by FPV.');
+  }
   const bins = []; for (let b = lx0; b < lx1; b += .5) { const v = pts.filter(p => Math.log10(p.wa) >= b && Math.log10(p.wa) < b + .5).map(p => p.cov); if (v.length >= 8) bins.push([Math.pow(10, b + .25), median(v)]); }
-  if (bins.length > 1) s += `<path d="${bins.map((b, i) => `${i ? 'L' : 'M'}${X(b[0]).toFixed(1)},${Y(b[1]).toFixed(1)}`).join('')}" fill="none" stroke="#0f172a" stroke-width="2" stroke-opacity=".85"/><text x="${X(bins[0][0]) + 4}" y="${Y(bins[0][1]) - 8}" style="fill:#0f172a;font-weight:500">median</text>`;
+  if (bins.length > 1) s += `<path d="${bins.map((b, i) => `${i ? 'L' : 'M'}${X(b[0]).toFixed(1)},${Y(b[1]).toFixed(1)}`).join('')}" fill="none" stroke="#0f172a" stroke-width="2" stroke-opacity="${cn ? '.45' : '.85'}"/><text x="${X(bins[0][0]) + 4}" y="${Y(bins[0][1]) - 8}" style="fill:#0f172a;font-weight:500">median</text>`;
   const el = $('#scatter'); el.innerHTML = svgEl(W, H, s, 'Coverage against water body size');
   el.onclick = e => { const c = e.target.closest('.pt'); if (c) openSystem(c.dataset.id); };
 }
@@ -2852,5 +3082,5 @@ requestAnimationFrame(() => homeView(true));
   });
 })();
 
-window.FPVApp = { map, select, F, applyFilters, setBase, setPolygons, get showPolygons() { return showPolygons; }, openTimelineSystem, tsState, get selected() { return selected; } };
+window.FPVApp = { map, select, F, applyFilters, setBase, setPolygons, get showPolygons() { return showPolygons; }, openTimelineSystem, tsState, setWaterCountry: c => window.__setWaterCountry?.(c), get selected() { return selected; } };
 })();
