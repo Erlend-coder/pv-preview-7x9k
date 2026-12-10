@@ -746,6 +746,7 @@ def build(matches_path, water_path, source=ROOT / 'source'):
         sub_all = [s['den'] for s in dc_dated if _start_year(s) == y]
         sub_as = [s['den'] for s in dc_dated if _start_year(s) == y and s['rg'] == 'Asia']
         sub_eu = [s['den'] for s in dc_dated if _start_year(s) == y and s['rg'] == 'Europe']
+        sub_ot = [s['den'] for s in dc_dated if _start_year(s) == y and s['rg'] not in ('Asia', 'Europe')]
         density_by_year_dc.append({
             'cohort': 'by 2017 or earlier' if y == 2017 else str(y),
             'year': y,
@@ -755,6 +756,8 @@ def build(matches_path, water_path, source=ROOT / 'source'):
             'n_asia': len(sub_as),
             'europe_mw_ha': round(statistics.median(sub_eu), 2) if sub_eu else None,
             'n_europe': len(sub_eu),
+            'other_mw_ha': round(statistics.median(sub_ot), 2) if sub_ot else None,
+            'n_other': len(sub_ot),
         })
     meta = {'n': len(systems), 'countries': len({s.get('cc') for s in systems}),
             'areaHa': math.fsum(s['a'] for s in systems),

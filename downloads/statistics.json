@@ -10206,7 +10206,9 @@
         "asia_mw_ha": 0.98,
         "n_asia": 34,
         "europe_mw_ha": 0.91,
-        "n_europe": 15
+        "n_europe": 15,
+        "other_mw_ha": 0.77,
+        "n_other": 2
       },
       {
         "cohort": "2018",
@@ -10216,7 +10218,9 @@
         "asia_mw_ha": 1.04,
         "n_asia": 17,
         "europe_mw_ha": 1.12,
-        "n_europe": 3
+        "n_europe": 3,
+        "other_mw_ha": 1.01,
+        "n_other": 4
       },
       {
         "cohort": "2019",
@@ -10226,7 +10230,9 @@
         "asia_mw_ha": 1.11,
         "n_asia": 19,
         "europe_mw_ha": 1.22,
-        "n_europe": 8
+        "n_europe": 8,
+        "other_mw_ha": 0.87,
+        "n_other": 4
       },
       {
         "cohort": "2020",
@@ -10236,7 +10242,9 @@
         "asia_mw_ha": 1.2,
         "n_asia": 12,
         "europe_mw_ha": 1.48,
-        "n_europe": 15
+        "n_europe": 15,
+        "other_mw_ha": 1.16,
+        "n_other": 5
       },
       {
         "cohort": "2021",
@@ -10246,7 +10254,9 @@
         "asia_mw_ha": 1.26,
         "n_asia": 18,
         "europe_mw_ha": 1.58,
-        "n_europe": 12
+        "n_europe": 12,
+        "other_mw_ha": 1.2,
+        "n_other": 6
       },
       {
         "cohort": "2022",
@@ -10256,7 +10266,9 @@
         "asia_mw_ha": 1.32,
         "n_asia": 16,
         "europe_mw_ha": 1.58,
-        "n_europe": 10
+        "n_europe": 10,
+        "other_mw_ha": 1.14,
+        "n_other": 9
       },
       {
         "cohort": "2023",
@@ -10266,7 +10278,9 @@
         "asia_mw_ha": 1.38,
         "n_asia": 10,
         "europe_mw_ha": 1.6,
-        "n_europe": 11
+        "n_europe": 11,
+        "other_mw_ha": 1.37,
+        "n_other": 10
       },
       {
         "cohort": "2024",
@@ -10276,7 +10290,9 @@
         "asia_mw_ha": 1.42,
         "n_asia": 11,
         "europe_mw_ha": 1.61,
-        "n_europe": 17
+        "n_europe": 17,
+        "other_mw_ha": 1.23,
+        "n_other": 4
       },
       {
         "cohort": "2025",
@@ -10286,7 +10302,9 @@
         "asia_mw_ha": 1.47,
         "n_asia": 14,
         "europe_mw_ha": 1.69,
-        "n_europe": 15
+        "n_europe": 15,
+        "other_mw_ha": 1.39,
+        "n_other": 12
       },
       {
         "cohort": "2026",
@@ -10296,7 +10314,9 @@
         "asia_mw_ha": 1.51,
         "n_asia": 7,
         "europe_mw_ha": 1.7,
-        "n_europe": 10
+        "n_europe": 10,
+        "other_mw_ha": 1.4,
+        "n_other": 8
       }
     ],
     "densityByBuildYearAll": [

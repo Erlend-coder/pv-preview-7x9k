@@ -2194,7 +2194,7 @@ function buildYearChart(metric) {
   if (mwBtn) mwBtn.textContent = dc ? 'MWp' : 'MW';
   const yrs = [...new Set(S.filter(s => s.by != null).map(s => s.by))].sort((a, b) => a - b);
   if (!yrs.length) return;
-  const regs = [['Asia', '#0f766e'], ['Europe', '#1d6fa5'], ['Other', '#d97706']];
+  const regs = [['Asia', '#0f766e'], ['Europe', '#d97706'], ['Other', '#1d6fa5']];
   const agg = yrs.map(y => {
     const out = { y, Asia: 0, Europe: 0, Other: 0 };
     S.forEach(s => {
@@ -2343,9 +2343,17 @@ function densityByYearChart() {
   }
 
   const Tp = 26;
-  const rows = (CAP.densityByBuildYear || []).filter(r => r.n >= 5);
+  const dcDatedAll = S.filter(s => s.capBasis === 'dc' && startYearOf(s) != null && s.den != null);
+  const rows = (CAP.densityByBuildYear || []).filter(r => r.n >= 5).map(r => {
+    if (Number.isFinite(r.other_mw_ha)) return r;
+    const subOt = dcDatedAll.filter(s => {
+      const sy = startYearOf(s);
+      return (r.year === 2017 ? sy <= 2017 : sy === r.year) && s.rg !== 'Asia' && s.rg !== 'Europe';
+    }).map(s => s.den);
+    return { ...r, other_mw_ha: subOt.length ? Math.round(median(subOt) * 100) / 100 : null, n_other: subOt.length };
+  });
   if (!rows.length) return;
-  const vals = rows.flatMap(r => [r.all_mw_ha, r.asia_mw_ha, r.europe_mw_ha]).filter(v => Number.isFinite(v));
+  const vals = rows.flatMap(r => [r.all_mw_ha, r.asia_mw_ha, r.europe_mw_ha, r.other_mw_ha]).filter(v => Number.isFinite(v));
   const y0 = Math.max(0.6, Math.floor(Math.min(...vals) * 5) / 5 - 0.1), y1 = Math.ceil(Math.max(...vals) * 5) / 5 + 0.1;
   const X = i => L + (i + .5) / rows.length * (W - L - R), Y = v => Tp + (1 - (v - y0) / (y1 - y0)) * (H - Tp - B);
   let s = `<text x="2" y="14" text-anchor="start" style="fill:#64748b;font-size:9.5px">MWp/ha</text>`;
@@ -2353,7 +2361,7 @@ function densityByYearChart() {
     const v = y0 + (y1 - y0) * i / 4;
     s += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v.toFixed(2)}</text>`;
   }
-  const series = [['all_mw_ha', 'Global', '#0f172a', 2.3, 'n'], ['asia_mw_ha', 'Asia', '#0f766e', 1.8, 'n_asia'], ['europe_mw_ha', 'Europe', '#d97706', 1.8, 'n_europe']];
+  const series = [['all_mw_ha', 'Global', '#0f172a', 2.3, 'n'], ['asia_mw_ha', 'Asia', '#0f766e', 1.8, 'n_asia'], ['europe_mw_ha', 'Europe', '#d97706', 1.8, 'n_europe'], ['other_mw_ha', 'Rest of world', '#1d6fa5', 1.8, 'n_other']];
   series.forEach(([k, lbl, col, sw, nk]) => {
     const pts = rows.map((r, i) => Number.isFinite(r[k]) ? [X(i), Y(r[k]), r[k], r.cohort, r[nk]] : null).filter(Boolean);
     if (pts.length > 1) s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="${sw}"/>`;
@@ -2396,99 +2404,162 @@ function initDensityYear() {
 function dcAcScenarioChart(ilr = 1.25) {
   const el = $('#dcAcChart'), d = META.dcAc;
   if (!el || !d) { if ($('#dcAcCard')) $('#dcAcCard').hidden = true; return; }
-  const dcMW = d.dc.mw, acMW = d.ac.mw, unqMW = d.unqualified.mw, estMW = d.estimated.mw;
-  const baseMW = dcMW + acMW + unqMW + estMW;
+  const dcMW = d.dc.mw, unqMW = d.unqualified.mw, acMW = d.ac.mw, estMW = d.estimated.mw;
   const m = d.model && d.model.byIlr && d.model.byIlr[ilr.toFixed(2)];
   const acUp = m ? m.acUpliftMW : acMW * (ilr - 1);
   const unUp = m ? m.unspecUpliftMW : 0;
   const estUp = m ? m.estDcUpliftMW : 0;
-  const estDcMW = estMW + estUp;
-  const hybUp = acUp + unUp + estUp;
+
+  const dcAdj = dcMW;
+  const unqAdj = unqMW + unUp;
+  const acAdj = acMW + acUp;
+  const estAdj = estMW + estUp;
+  const totMW = dcAdj + unqAdj + acAdj + estAdj;
+
+  const untagHa = Math.round(S.reduce((sum, r) => sum + (r.src === 'estimated' && Number.isFinite(r.a) ? r.a : 0), 0));
   const gw = mw => (mw / 1000).toFixed(2);
-  const ilrStr = ilr.toFixed(2) + '×';
+  const pct = mw => Math.round((mw / totMW) * 100);
+  const ilrNum = ilr.toFixed(2);
+  const ilrStr = ilrNum + '×';
+  const defIlr = d.defaultIlr || 1.25;
+  const showCi = Math.abs(ilr - defIlr) < 1e-6 && Array.isArray(d.interval90MW);
 
-  /* Palette: 2 accents (blue + amber) & neutral slate; dotted outline = DC expansion in same colour */
-  const C_DC = '#1d6fa5', C_UNQ = '#94a3b8', C_EST = '#93c5fd', C_AC = '#d97706';
-  const tipDc = `Confirmed DC: ${gw(dcMW)} GWp (${nf0.format(d.dc.n)} systems)\nExplicitly tagged MWp / DC — kept as reported.`;
-  const unqDesc = 'Reported as plain MW/kW with no DC or AC stated — a mix of both, and it is currently unknown which system is which.';
-  const tipUnqAdj = `DC or AC (unspecified): ${gw(unqMW)} → ${gw(unqMW + unUp)} GWp (+${nf0.format(unUp)} MWp)\n${unqDesc}\nDensity vs. confirmed-DC plants indicates ~${m ? m.likelyAcN : 0} systems (~${m && m.likelyAcMwPct != null ? m.likelyAcMwPct : (m ? m.piAcPct : 0)}% of unspecified MW) are AC-rated; scaled by ${ilrStr}.`;
-  const tipEstDc = `Area-estimated: ${gw(estDcMW)} GWp (${nf0.format(d.estimated.n)} systems)\nEstimated directly from array area using a density model trained only on confirmed-DC plants.`;
-  const tipAcAdj = `Confirmed AC: ${gw(acMW)} GWac → ${gw(acMW + acUp)} GWp (+${nf0.format(acUp)} MWp)\nExplicitly tagged AC; scaled directly by ${ilrStr} DC/AC ratio.`;
+  const likelyAcN = m ? m.likelyAcN : 0;
+  const likelyAcPct = m && m.likelyAcMwPct != null ? m.likelyAcMwPct : (m ? m.piAcPct : 0);
 
-  const rows = [
-    {
-      lbl: 'DC-adjusted',
-      unit: 'GWp',
-      tot: baseMW + hybUp,
-      uplift: hybUp,
-      segs: [
-        { mw: dcMW, col: C_DC, tip: tipDc },
-        { mw: unqMW, col: C_UNQ, tip: tipUnqAdj },
-        { mw: unUp, col: C_UNQ, stroke: '#64748b', exp: true, tip: tipUnqAdj },
-        { mw: estDcMW, col: C_EST, tip: tipEstDc },
-        { mw: acMW, col: C_AC, tip: tipAcAdj },
-        { mw: acUp, col: C_AC, stroke: C_AC, exp: true, tip: tipAcAdj },
-      ],
-    },
-  ];
+  const tipDc = `Confirmed DC: ${gw(dcMW)} GWp (${nf0.format(d.dc.n)} systems)\nExplicitly tagged MWp / DC in OpenStreetMap — kept unchanged.`;
+  const tipUnqTop = `Unspecified AC/DC: ${gw(unqMW)} GW (${nf0.format(d.unqualified.n)} systems)\nReported as plain MW or kW without an AC or DC label.`;
+  const tipAcTop = `Confirmed AC: ${gw(acMW)} GWac (${nf0.format(d.ac.n)} systems)\nExplicitly tagged MWac / AC in OpenStreetMap.`;
+  const tipUntag = `No capacity tag: ${nf0.format(d.estimated.n)} systems (${nf0.format(untagHa)} ha)\nMapped from OpenStreetMap array polygons without a capacity tag.`;
 
-  const maxGW = Math.ceil((baseMW + hybUp + 400) / 2000) * 2;
-  const W = 900, L = 112, R = 96, T = 36, rowH = 46, barH = 24, B = 28;
-  const H = T + rows.length * rowH + B;
+  const tipUnqRib = `Mixture adjustment (${ilrStr} DC/AC): ${gw(unqMW)} → ${gw(unqAdj)} GWp (+${nf0.format(unUp)} MWp)\nAreal power density vs. confirmed-DC plants indicates ~${likelyAcN} systems (~${likelyAcPct}% of unspecified MW) are AC-rated and scaled by ${ilrStr}.`;
+  const tipAcRib = `AC-to-DC scaling (${ilrStr}): ${gw(acMW)} GWac → ${gw(acAdj)} GWp (+${nf0.format(acUp)} MWp)\nConfirmed AC systems are multiplied directly by ${ilrStr}.`;
+  const tipEstRib = `Power-density model (from confirmed DC): ${nf0.format(d.estimated.n)} systems (${nf0.format(untagHa)} ha) → ${gw(estAdj)} GWp\nEstimated from mapped array area using a regional and build-year density model trained on confirmed-DC plants.`;
+
+  const tipDcBot = `Confirmed DC output: ${gw(dcAdj)} GWp (${pct(dcAdj)}% of global total, ${nf0.format(d.dc.n)} systems)\nExplicitly DC-tagged capacity kept unchanged.`;
+  const tipUnqBot = `Unspecified AC/DC output (${ilrStr}): ${gw(unqAdj)} GWp (${pct(unqAdj)}% of global total, +${nf0.format(unUp)} MWp)\nEstimated AC fraction scaled by ${ilrStr}, remaining DC fraction kept unchanged.`;
+  const tipAcBot = `Confirmed AC output (${ilrStr}): ${gw(acAdj)} GWp (${pct(acAdj)}% of global total, +${nf0.format(acUp)} MWp)\nAll ${nf0.format(d.ac.n)} AC-tagged systems converted to DC-equivalent at ${ilrStr}.`;
+  const tipEstBot = `Area-estimated output: ${gw(estAdj)} GWp (${pct(estAdj)}% of global total, ${nf0.format(d.estimated.n)} systems)\nEstimated from ${nf0.format(untagHa)} ha of untagged FPV arrays via the confirmed-DC density model.`;
+
+  const W = 920, H = 278, L = 124, R = 20, maxGW = 14.5;
   const X = mw => L + (mw / 1000 / maxGW) * (W - L - R);
 
+  const yTop = 58, barH = 38, yBot = 154;
+  const cyTop = yTop + barH / 2;
+  const cyBot = yBot + barH / 2;
+  const yRibTop = yTop + barH;
+  const yRibBot = yBot;
+  const cyMid = (yRibTop + yRibBot) / 2;
+
+  /* Top bar MW coordinates */
+  const tx0_dc = 0, tx1_dc = dcMW;
+  const tx0_unq = tx1_dc, tx1_unq = tx1_dc + unqMW;
+  const tx0_ac = tx1_unq, tx1_ac = tx1_unq + acMW;
+
+  /* Bottom bar MW coordinates */
+  const bx0_dc = 0, bx1_dc = dcAdj;
+  const bx0_unq = bx1_dc, bx1_unq = bx1_dc + unqAdj;
+  const bx0_ac = bx1_unq, bx1_ac = bx1_unq + acAdj;
+  const bx0_est = bx1_ac, bx1_est = bx1_ac + estAdj;
+
+  const ribbonPath = (x0t, x1t, yt, x0b, x1b, yb) => {
+    const my = ((yt + yb) / 2).toFixed(1);
+    return `M${x0t.toFixed(1)},${yt.toFixed(1)} C${x0t.toFixed(1)},${my} ${x0b.toFixed(1)},${my} ${x0b.toFixed(1)},${yb.toFixed(1)} L${x1b.toFixed(1)},${yb.toFixed(1)} C${x1b.toFixed(1)},${my} ${x1t.toFixed(1)},${my} ${x1t.toFixed(1)},${yt.toFixed(1)} Z`;
+  };
+
   let s = '';
-  /* Compact single-row legend */
-  const leg = [
-    [C_DC, `Confirmed DC (${gw(dcMW)} GWp)`, false],
-    [C_UNQ, `DC or AC (${gw(unqMW)} GW)`, false],
-    [C_EST, `Estimated (${gw(estDcMW)} GWp)`, false],
-    [C_AC, `Confirmed AC (${gw(acMW)} GWac)`, false],
-    ['#64748b', 'DC uplift', true],
-  ];
-  let lx = L;
-  leg.forEach(([col, txt, exp]) => {
-    if (exp) {
-      s += `<rect x="${lx}" y="10" width="9" height="9" rx="2" fill="none" stroke="${col}" stroke-width="1.3" stroke-dasharray="2 1.5"/>`;
-    } else {
-      s += `<rect x="${lx}" y="10" width="9" height="9" rx="2" fill="${col}"/>`;
-    }
-    s += `<text x="${lx + 13}" y="18" style="font-size:10px;fill:var(--dim)">${txt}</text>`;
-    lx += txt.length * 6.0 + 24;
-  });
 
-  /* Gridlines & axis */
-  for (let g = 0; g <= maxGW; g += 2) {
+  /* Subtle vertical gridlines & baseline */
+  for (let g = 0; g <= 14; g += 2) {
     const gx = X(g * 1000).toFixed(1);
-    s += `<line x1="${gx}" x2="${gx}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>`;
-    s += `<text x="${gx}" y="${H - B + 17}" text-anchor="middle">${g}</text>`;
+    s += `<line x1="${gx}" x2="${gx}" y1="48" y2="236" stroke="var(--line)"/>`;
+    s += `<text x="${gx}" y="251" text-anchor="middle">${g}</text>`;
   }
-  s += `<text x="${W - R + 12}" y="${H - B + 17}">GWp</text>`;
+  s += `<line x1="${L}" x2="${X(14000).toFixed(1)}" y1="236" y2="236" stroke="var(--line2)"/>`;
+  s += `<text class="dc-axis-lbl" x="${((X(0) + X(14000)) / 2).toFixed(1)}" y="270" text-anchor="middle">Global installed capacity (GWp)</text>`;
 
-  /* Rows */
-  rows.forEach((row, i) => {
-    const cy = T + i * rowH + rowH / 2;
-    const by = cy - barH / 2;
-    s += `<text x="${L - 12}" y="${cy + 4}" text-anchor="end" style="fill:var(--text);font-size:12px;font-weight:600">${esc(row.lbl)}</text>`;
+  /* Left row labels */
+  s += `<text class="dc-row-lbl" x="${L - 14}" y="${cyTop - 3}" text-anchor="end">OpenStreetMap<tspan x="${L - 14}" dy="14">input</tspan></text>`;
+  s += `<text class="dc-row-sub" x="${L - 14}" y="${cyMid + 4}" text-anchor="end">Conversion</text>`;
+  s += `<text class="dc-row-lbl" x="${L - 14}" y="${cyBot - 3}" text-anchor="end">DC-equivalent<tspan x="${L - 14}" dy="14">output</tspan></text>`;
 
-    let cur = 0;
-    row.segs.forEach((seg, si) => {
-      if (seg.mw <= 0) return;
-      const x0 = X(cur), x1 = X(cur + seg.mw), w = Math.max(1.2, x1 - x0);
-      if (seg.exp) {
-        s += `<rect x="${(x0 + 0.6).toFixed(1)}" y="${(by + 0.8).toFixed(1)}" width="${Math.max(1.5, w - 1.2).toFixed(1)}" height="${(barH - 1.6).toFixed(1)}" rx="2" fill="${seg.col}" fill-opacity=".22" stroke="${seg.stroke || seg.col}" stroke-width="1.4" stroke-dasharray="3 2"><title>${esc(seg.tip)}</title></rect>`;
-      } else {
-        const rx = (si === 0 || si === row.segs.length - 1) ? 3 : 0;
-        s += `<rect x="${x0.toFixed(1)}" y="${by.toFixed(1)}" width="${w.toFixed(1)}" height="${barH}" rx="${rx}" fill="${seg.col}"><title>${esc(seg.tip)}</title></rect>`;
-      }
-      cur += seg.mw;
-    });
+  /* Smooth cubic-Bezier flow ribbons */
+  s += `<path class="dc-rib dc-rib-dc" d="${ribbonPath(X(tx0_dc), X(tx1_dc), yRibTop, X(bx0_dc), X(bx1_dc), yRibBot)}"><title>${esc(tipDc)}</title></path>`;
+  s += `<path class="dc-rib dc-rib-unq" d="${ribbonPath(X(tx0_unq), X(tx1_unq), yRibTop, X(bx0_unq), X(bx1_unq), yRibBot)}"><title>${esc(tipUnqRib)}</title></path>`;
+  s += `<path class="dc-rib dc-rib-ac" d="${ribbonPath(X(tx0_ac), X(tx1_ac), yRibTop, X(bx0_ac), X(bx1_ac), yRibBot)}"><title>${esc(tipAcRib)}</title></path>`;
+  s += `<path class="dc-rib dc-rib-est" d="${ribbonPath(X(bx0_est), X(bx1_est), yRibTop, X(bx0_est), X(bx1_est), yRibBot)}"><title>${esc(tipEstRib)}</title></path>`;
 
-    s += `<text x="${W - R + 12}" y="${cy + 4}" style="fill:var(--text);font-weight:600;font-size:12px">${gw(row.tot)} ${row.unit}</text>`;
-  });
+  /* Middle conversion labels */
+  s += `<text class="dc-rib-lbl" x="${((X(tx0_dc) + X(tx1_dc)) / 2).toFixed(1)}" y="${cyMid + 3}" text-anchor="middle">Unchanged</text>`;
+  const xUnqMid = ((X(tx0_unq) + X(tx1_unq) + X(bx0_unq) + X(bx1_unq)) / 4).toFixed(1);
+  s += `<text class="dc-rib-lbl" x="${xUnqMid}" y="${cyMid - 2}" text-anchor="middle">If likely AC:<tspan x="${xUnqMid}" dy="12">× ${ilrNum}</tspan></text>`;
+  const xAcMid = ((X(tx0_ac) + X(tx1_ac) + X(bx0_ac) + X(bx1_ac)) / 4).toFixed(1);
+  s += `<text class="dc-rib-lbl dc-rib-lbl-ac" x="${xAcMid}" y="${cyMid + 3}" text-anchor="middle">× ${ilrNum}</text>`;
+  const xEstMid = ((X(bx0_est) + X(bx1_est)) / 2).toFixed(1);
+  s += `<text class="dc-rib-lbl dc-rib-lbl-est" x="${xEstMid}" y="${cyMid - 2}" text-anchor="middle">Power-density model<tspan x="${xEstMid}" dy="12">(from confirmed DC)</tspan></text>`;
 
-  el.innerHTML = svgEl(W, H, s, 'DC-adjusted global capacity breakdown');
-  setTxt('#dcAcNote', 'Hover any segment for how each component is estimated and adjusted to DC-equivalent.');
+  /* Top bar: OpenStreetMap input */
+  s += `<rect class="dc-seg dc-seg-dc" x="${X(tx0_dc).toFixed(1)}" y="${yTop}" width="${(X(tx1_dc) - X(tx0_dc)).toFixed(1)}" height="${barH}" rx="2"><title>${esc(tipDc)}</title></rect>`;
+  s += `<rect class="dc-seg dc-seg-unq" x="${X(tx0_unq).toFixed(1)}" y="${yTop}" width="${(X(tx1_unq) - X(tx0_unq)).toFixed(1)}" height="${barH}"><title>${esc(tipUnqTop)}</title></rect>`;
+  s += `<rect class="dc-seg dc-seg-ac" x="${X(tx0_ac).toFixed(1)}" y="${yTop}" width="${(X(tx1_ac) - X(tx0_ac)).toFixed(1)}" height="${barH}" rx="2"><title>${esc(tipAcTop)}</title></rect>`;
+
+  /* Dashed untagged placeholder aligned with area-estimated segment */
+  const estW = X(bx1_est) - X(bx0_est);
+  s += `<rect class="dc-seg dc-seg-untagged" x="${X(bx0_est).toFixed(1)}" y="${yTop}" width="${estW.toFixed(1)}" height="${barH}" rx="3"><title>${esc(tipUntag)}</title></rect>`;
+  s += `<text class="dc-untag-lbl" x="${xEstMid}" y="${cyTop - 3}" text-anchor="middle">No capacity tag<tspan x="${xEstMid}" dy="13">${nf0.format(d.estimated.n)} systems (${nf0.format(untagHa)} ha)</tspan></text>`;
+
+  /* Confirmed DC label inside top bar */
+  const xDcTopMid = ((X(tx0_dc) + X(tx1_dc)) / 2).toFixed(1);
+  s += `<text class="dc-in-light" x="${xDcTopMid}" y="${cyTop - 3}" text-anchor="middle">Confirmed DC<tspan x="${xDcTopMid}" dy="14">${gw(dcMW)} GWp (n = ${nf0.format(d.dc.n)})</tspan></text>`;
+
+  /* Top bar brackets above Unspecified AC/DC and Confirmed AC */
+  const ytBase = 53, ytTip = 46, ytStem = 37;
+  const xUnqTopL = X(tx0_unq) + 1.5, xUnqTopR = X(tx1_unq) - 1.5, xUnqTopC = (xUnqTopL + xUnqTopR) / 2, xUnqTopLbl = xUnqTopC - 30;
+  s += `<path class="dc-brk-unq" d="M${xUnqTopL.toFixed(1)},${ytBase} L${xUnqTopL.toFixed(1)},${ytTip} L${xUnqTopR.toFixed(1)},${ytTip} L${xUnqTopR.toFixed(1)},${ytBase} M${xUnqTopC.toFixed(1)},${ytTip} L${xUnqTopLbl.toFixed(1)},${ytStem}"/>`;
+  s += `<text class="dc-lbl-unq" x="${xUnqTopLbl.toFixed(1)}" y="18" text-anchor="middle">Unspecified AC/DC<tspan x="${xUnqTopLbl.toFixed(1)}" dy="13">${gw(unqMW)} GW (n = ${nf0.format(d.unqualified.n)})</tspan></text>`;
+
+  const xAcTopL = X(tx0_ac) + 1.5, xAcTopR = X(tx1_ac) - 1.5, xAcTopC = (xAcTopL + xAcTopR) / 2, xAcTopLbl = xAcTopC + 42;
+  s += `<path class="dc-brk-ac" d="M${xAcTopL.toFixed(1)},${ytBase} L${xAcTopL.toFixed(1)},${ytTip} L${xAcTopR.toFixed(1)},${ytTip} L${xAcTopR.toFixed(1)},${ytBase} M${xAcTopC.toFixed(1)},${ytTip} L${xAcTopLbl.toFixed(1)},${ytStem}"/>`;
+  s += `<text class="dc-lbl-ac" x="${xAcTopLbl.toFixed(1)}" y="18" text-anchor="middle">Confirmed AC<tspan x="${xAcTopLbl.toFixed(1)}" dy="13">${gw(acMW)} GWac (n = ${nf0.format(d.ac.n)})</tspan></text>`;
+
+  /* Bottom bar: DC-equivalent output */
+  s += `<rect class="dc-seg dc-seg-dc" x="${X(bx0_dc).toFixed(1)}" y="${yBot}" width="${(X(bx1_dc) - X(bx0_dc)).toFixed(1)}" height="${barH}" rx="2"><title>${esc(tipDcBot)}</title></rect>`;
+  s += `<rect class="dc-seg dc-seg-unq" x="${X(bx0_unq).toFixed(1)}" y="${yBot}" width="${(X(bx1_unq) - X(bx0_unq)).toFixed(1)}" height="${barH}"><title>${esc(tipUnqBot)}</title></rect>`;
+  s += `<rect class="dc-seg dc-seg-ac" x="${X(bx0_ac).toFixed(1)}" y="${yBot}" width="${(X(bx1_ac) - X(bx0_ac)).toFixed(1)}" height="${barH}"><title>${esc(tipAcBot)}</title></rect>`;
+  s += `<rect class="dc-seg dc-seg-est" x="${X(bx0_est).toFixed(1)}" y="${yBot}" width="${estW.toFixed(1)}" height="${barH}" rx="2"><title>${esc(tipEstBot)}</title></rect>`;
+
+  /* Bottom bar labels */
+  const xDcBotMid = ((X(bx0_dc) + X(bx1_dc)) / 2).toFixed(1);
+  s += `<text class="dc-in-light" x="${xDcBotMid}" y="${cyBot + 4}" text-anchor="middle">${gw(dcAdj)} GWp (${pct(dcAdj)}%)</text>`;
+
+  const xUnqBotMid = ((X(bx0_unq) + X(bx1_unq)) / 2).toFixed(1);
+  s += `<text class="dc-in-light" x="${xUnqBotMid}" y="${cyBot - 2}" text-anchor="middle" style="font-size:10px">${gw(unqAdj)} GWp<tspan x="${xUnqBotMid}" dy="12">(${pct(unqAdj)}%)</tspan></text>`;
+
+  /* Straight vertical bracket directly below Confirmed AC */
+  const ybBase = 197, ybTip = 204, ybStem = 210;
+  const xAcBotL = X(bx0_ac) + 1.5, xAcBotR = X(bx1_ac) - 1.5, xAcBotC = ((xAcBotL + xAcBotR) / 2).toFixed(1);
+  s += `<path class="dc-brk-ac" d="M${xAcBotL.toFixed(1)},${ybBase} L${xAcBotL.toFixed(1)},${ybTip} L${xAcBotR.toFixed(1)},${ybTip} L${xAcBotR.toFixed(1)},${ybBase} M${xAcBotC},${ybTip} L${xAcBotC},${ybStem}"/>`;
+  s += `<text class="dc-lbl-ac" x="${xAcBotC}" y="222" text-anchor="middle">${gw(acAdj)} GWp (${pct(acAdj)}%)</text>`;
+
+  s += `<text class="dc-in-dark" x="${xEstMid}" y="${cyBot + 4}" text-anchor="middle">${gw(estAdj)} GWp (${pct(estAdj)}%)</text>`;
+
+  /* Right-end 90% CI error bar + centered headline total */
+  if (showCi) {
+    const ciLo = d.interval90MW[0], ciHi = d.interval90MW[1];
+    const xLo = X(ciLo), xHi = X(ciHi), xTot = X(totMW);
+    const tipCi = `90% confidence interval at ${ilrStr}: ${gw(ciLo)}–${gw(ciHi)} GWp\nBootstrap interval combining density-model uncertainty and AC/DC mixture uncertainty.`;
+    s += `<line class="dc-ci-bar" x1="${xLo.toFixed(1)}" x2="${xHi.toFixed(1)}" y1="${cyBot}" y2="${cyBot}"/>`;
+    s += `<line class="dc-ci-bar" x1="${xLo.toFixed(1)}" x2="${xLo.toFixed(1)}" y1="${cyBot - 5.5}" y2="${cyBot + 5.5}"/>`;
+    s += `<line class="dc-ci-bar" x1="${xHi.toFixed(1)}" x2="${xHi.toFixed(1)}" y1="${cyBot - 5.5}" y2="${cyBot + 5.5}"/>`;
+    s += `<rect x="${(xLo - 4).toFixed(1)}" y="${(cyBot - 8).toFixed(1)}" width="${(xHi - xLo + 8).toFixed(1)}" height="16" fill="transparent" style="cursor:pointer"><title>${esc(tipCi)}</title></rect>`;
+    s += `<text class="dc-tot-lbl" x="${(xHi + 10).toFixed(1)}" y="${cyBot + 4.5}" text-anchor="start">${gw(totMW)} GWp</text>`;
+    s += `<text class="dc-ci-lbl" x="${xTot.toFixed(1)}" y="216" text-anchor="middle">90% CI: ${gw(ciLo)}–${gw(ciHi)}</text>`;
+  } else {
+    s += `<text class="dc-tot-lbl" x="${(X(totMW) + 10).toFixed(1)}" y="${cyBot + 4.5}" text-anchor="start">${gw(totMW)} GWp</text>`;
+  }
+
+  el.innerHTML = svgEl(W, H, s, 'Conversion from raw OpenStreetMap capacity tags to DC-equivalent global capacity');
+  setTxt('#dcAcNote', `From raw OpenStreetMap tags to DC-equivalent global capacity at ${ilrStr} DC/AC. Hover any segment or flow for details.`);
 }
 
 function buildDurationChart() {
