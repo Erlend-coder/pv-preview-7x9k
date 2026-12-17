@@ -28,25 +28,40 @@ Dataset, country & host-water expansion (built on v12 UI)
       * relation_20145397 (Centrale solaire de Carbonne 2): unit refined 4.25 MW -> 4.25 MWac (explicit AC).
       * way_1355184739 (Zonnepark Everstekoog): tagged capacity removed in OSM (241 kWp -> yes), now estimated from area.
       * way_1512086067: OSM start_date newly tagged 2018 (manual 2018 Q4 / 2024 Q3 relocation override retained).
-  - Capacity: 12,235.4 MW (12.24 GW) as reported (v12: 12.23 GW); 12,648.2 MWp (12.65 GWp)
-    DC-equivalent at 1.25x DC/AC (90% CI 12.48–12.79 GWp):
-      * Recorded in OSM: 521 systems, 9,326.0 MW as reported (76.2% of total; 9,645.2 MWp
+  - Capacity: 12,232.2 MW (12.23 GW) as reported (v12: 12.23 GW); 12,643.3 MWp (12.64 GWp)
+    DC-equivalent at 1.25x DC/AC (90% CI 12.48–12.78 GWp):
+      * Recorded in OSM: 521 systems, 9,326.0 MW as reported (76.2% of total; 9,650.1 MWp
         DC-equivalent).
-      * Estimated from area: 1,012 systems, 2,909.4 MW as reported (23.8%; 3,003.0 MWp
+      * Estimated from area: 1,012 systems, 2,906.3 MW as reported (23.8%; 2,993.2 MWp
         DC-equivalent).
-      * As-reported 90% CI (refit + centered residuals): 12.12–12.37 GW.
+      * As-reported 90% CI (refit + centered residuals): 12.11–12.36 GW.
   - Capacity basis (DC vs. AC) tagging & model update:
       * Explicit DC-tagged systems: 344 systems, 7,435.6 MW (v12: 340 systems, 7,423.4 MW).
       * Explicit AC-tagged systems: 8 systems, 547.8 MW (v12: 7 systems, 543.6 MW).
       * Unqualified tagged systems: 169 systems, 1,342.5 MW (v12: 167 systems, 1,350.9 MW).
       * DC-only Huber density model retrained on 338 dated confirmed-DC plants using
-        construction start year (5-fold CV = 0.9994, residual sigma = 0.141).
-      * DC-only area model: 12.72 GWp (90% CI 12.45–12.99 GWp); Full DC-calibrated hybrid
-        (centered, size-stratified EM at 10 MW): 12.65 GWp at 1.25x ILR (12.55–12.69 GWp across
-        1.15x–1.30x), with 54.3% of unqualified MW (26 plants, 729.0 MW) inferred as likely AC.
-  - Quarterly timing (2017 Q1 – 2026 Q4): 1,507 dated systems (26 never detected); strictly
-    monotonic timeline from 147.7 MW (2017 Q1) to 12,235.4 MW (2026 Q4);
-    OSM start_date check: n=67, median error 0.0 yr, 95.5% within 1 yr; 15 S1+S2 mid-timeline drops.
+        construction start year (5-fold CV = 0.9994, residual sigma = 0.139).
+      * DC-only area model: 12.71 GWp (90% CI 12.45–12.97 GWp); Full DC-calibrated hybrid
+        (centered, size-stratified EM at 10 MW): 12.64 GWp at 1.25x ILR (12.48–12.78 GWp),
+        with 55.8% of unqualified MW (28 plants, 748.7 MW) inferred as likely AC.
+  - Quarterly timing (2017 Q1 – 2026 Q4, Refined v4 S2+S1 rules): 1,507 dated systems
+    (26 never detected), building on v3 with two targeted false-long fixes (40 systems updated
+    over v3): (a) guarding backward onset walks against clear-sky 0% quarters (unless S1
+    remains >=95% locked) and calm-water cloudy quarters (<10% S1 plateau and <50% active
+    optical share), and (b) relative S1 step-jump completion lock for moderate pre-S1 ponds
+    (35%–65% pre-build median, excluding >=70% immediate clear-sky land baselines). Duration
+    buckets: 0Q=838, 1Q=388, 2Q=91, 3Q=36, 4–5Q=25, >=6Q=21, multi-stage=31, pre-2017=76,
+    relocation=1, undated=26; strictly monotonic timeline from 150.7 MW (2017 Q1) to 12,228.4 MW
+    (2026 Q4 timed subset; 12,232.2 MW total); OSM start_date check: n=67, median error
+    0.0 yr, 95.5% within 1 yr; against manual ground truth: tune (n=54) End 100% within ±1Q
+    (0.20 Q MAE), prior (n=24) End 87.5% exact (0.21 Q MAE), blind holdout (n=46, 1,704.8 MWp)
+    Start 78.3% exact / MW-MAE 0.10 Q, End 87.0% within ±1Q / MW-MAE 0.53 Q; 15 S1+S2
+    mid-timeline drops.
+  - Verified timeline events: added manually verified temporary removal for way_676954938
+    (Hong Kong S.A.R., ~mid-September 2018 / 2018 Q4 drop in Sentinel-1 radar, reinstalled
+    by 2019 Q1) and offshore pilot removal for way_1578349687 (Merganser Pilot, Netherlands,
+    visible in Sentinel-2 2024 Q2–Q3, removed by 2024 Q4) to the Damage & removal explorer
+    and detail card.
   - Host water bodies: 1,533 of 1,533 matched (1,483 lakes/reservoirs, 14 rivers/canals, 2 other
     water, 34 ocean/sea, 0 unmatched — including newly mapped ponds for Western University
     way_1591300827 and Brierly Basin way_1583895018, plus ocean nearshore 28.6 m match for

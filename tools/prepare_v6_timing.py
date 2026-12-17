@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """
-Prepare clean quarterly Sentinel-2 + Sentinel-1 timing sources for Floating PV Atlas v9
+Prepare clean quarterly Sentinel-2 + Sentinel-1 timing sources for Floating PV Atlas v13
 (Python 3 + numpy, no pandas dependency).
 
-Fixes the three raw v2 timing regressions relative to v5:
-  1. Post-onset clean-water S1 bridging only: Sentinel-1 only bridges cloudy Sentinel-2
-     quarters (s2_obs_share < 0.50) AFTER Sentinel-2 has first seen construction (>= 15%)
-     and ONLY on sites where S1 showed calm open water (median < 30%) beforehand — eliminating
-     phantom pre-construction capacity on windy/offshore sites (Taiwan, Thailand, Japan).
-  2. Isolated single-quarter S2 glint spikes contradicted by calm S1 open water (< 10%)
-     are vetoed; single-quarter completion (confirm=1) preserves dated systems.
-  3. Monotonic running-maximum share between build_start and build_end makes the quarterly
+Refined v4 timing rules (calibrated against 78 dev systems and verified on 46 blind
+stratified holdout systems + OSM start_date):
+  1. Valid-S1 clean-water bridging + low-optical S1 fallback: Sentinel-1 bridges cloudy
+     Sentinel-2 quarters (s2_obs_share < 0.50) after onset when valid pre-onset S1 shows
+     calm open water (median < 30%), and rescues S1-clear plants where post-veto S2 < 15%.
+  2. Guarded sharp backward onset walk (`t_start` 8% -> 1% with 0.10 ha floor) + calm-water
+     cloudy pre-onset S1 step-back: prevents 1Q/cloud hops across clear-sky 0% quarters or
+     S1-calm cloudy water, while preserving true Phase 1 ramps and S1 plateau dropouts.
+  3. S1 completion lock (open-water <35% + moderate pre-S1 35%-65% step-jump lock): confirms
+     completion during optical dropouts whenever valid S1 reaches >=95% of plateau and holds.
+  4. Monotonic running-maximum share between build_start and build_end makes the quarterly
      capacity timeline strictly non-decreasing.
 
-Writes into floating-pv-atlas-v9/source/:
+Writes into floating-pv-atlas-v13/source/:
   fpv_timing_per_system.csv
   notebook_stats.json
   fpv_quarterly_clean.csv
@@ -38,6 +41,7 @@ PIXEL_M2 = 100.0
 MIN_OBS_SHARE = 0.50
 S1_MIN_FOOTPRINT_M2 = 2000.0   # 0.2 ha
 S1_PRE_WATER_MAX = 0.30        # max pre-onset median S1 non-water share to allow S1 bridging
+S1_COMP_PRE_WATER_MAX = 0.35   # max pre-build median S1 non-water share for Step 2b completion
 S1_VETO_MAX = 0.10             # S1 non-water < 10% vetoes isolated unconfirmed S2 spike
 PLAUSIBLE_DENSITY_MW_HA = (0.3, 3.0)
 MIN_N_REGION_TREND = 40
@@ -244,8 +248,12 @@ def main():
         if s2_first[i] == 0:
             s1_clean_pre[i] = True
         else:
-            pre_med = float(np.median(s1[i, :s2_first[i]] / max(fp[i], 1.0)))
-            s1_clean_pre[i] = pre_med < S1_PRE_WATER_MAX
+            pre_s1_valid = s1[i, :s2_first[i]][s1_obs[i, :s2_first[i]] >= MIN_OBS_SHARE]
+            s1_clean_pre[i] = (
+                float(np.median(pre_s1_valid / max(fp[i], 1.0))) < S1_PRE_WATER_MAX
+                if len(pre_s1_valid)
+                else False
+            )
         if s1_clean_pre[i]:
             for j in range(s2_first[i], k):
                 if obs[i, j] < MIN_OBS_SHARE and s1_obs[i, j] >= MIN_OBS_SHARE and s1[i, j] > area[i, j]:
@@ -260,15 +268,18 @@ def main():
                         area[i, j] = min(s2[i, j], s1[i, j])
                         vetoed_cnt[i] += 1
 
-    # 1b) Clean-water S1-only fallback when S2 never detects a large (>=0.2 ha) system
+    # 1b) Clean-water S1-only fallback when post-veto raw S2 barely detects a large (>=0.2 ha) system
     for i in range(n):
-        if s1_usable[i] and area[i].max() <= 0 and fp[i] > 0 and k >= 8:
+        raw_after_veto = np.minimum(s2[i], area[i])
+        s2_barely = (area[i].max() <= 0) or (fp[i] > 0 and float(raw_after_veto.max()) < 0.15 * fp[i])
+        if s1_usable[i] and s2_barely and fp[i] > 0 and k >= 8:
             pre_open = float(np.median(s1[i, :4] / fp[i])) < 0.15
             end_full = float(np.median(s1[i, -4:] / fp[i])) >= 0.70
             reached_full = float(s1[i].max() / fp[i]) >= COMPLETE_FRACTION
             if pre_open and end_full and reached_full:
-                area[i] = s1[i]
-                bridged_cnt[i] += int((s1[i] > 0).sum())
+                prev_area = area[i].copy()
+                area[i] = np.maximum(area[i], s1[i])
+                bridged_cnt[i] += int((area[i] > prev_area).sum())
 
     # 2) Construction periods (start, complete) with guaranteed 0 <= start <= complete
     #    - Reference area (ref): median of top-4 active quarters (robust against 1-quarter noisy
@@ -277,8 +288,10 @@ def main():
     #      for large utility-scale plants so multi-MW final quarters are not cut short.
     #    - Onset: walk backward from completion while active (>= t_start), allowing at most a
     #      1-quarter dip (e.g. cloud/ice) so isolated pre-build blips are never treated as onset.
-    #    - For large systems (>=6.7 ha), t_start scales down from 15% to 5% (floor 1 ha = 100 px)
-    #      so multi-MW initial ramp-up quarters are captured accurately.
+    #    - For large systems, t_start scales down from 8% to 1% (floor 0.10 ha = 1,000 m2)
+    #      so early multi-MW ramp-up quarters are captured accurately without triggering on blips.
+    #    - If cloudy quarters immediately precede optical onset on a calm-water site (pre_med < 15%)
+    #      with a clear valid-S1 rise (>= 15% of plateau and >= pre_med + 12%), extend onset back.
     largest = area.max(axis=1)
     top4_ref = np.zeros(n, dtype=float)
     for i in range(n):
@@ -298,46 +311,146 @@ def main():
     seen = ref > 0
     comp_margin = np.minimum((1.0 - COMPLETE_FRACTION) * ref, np.maximum(0.08 * ref, 10_000.0))
     t_comp = ref - comp_margin
-    t_start = np.minimum(np.maximum(np.minimum(FIRST_FRACTION * ref, np.maximum(0.05 * ref, 10_000.0)), PIXEL_M2), t_comp)
+    t_start = np.minimum(np.maximum(np.minimum(0.08 * ref, np.maximum(0.01 * ref, 1_000.0)), PIXEL_M2), t_comp)
     running = np.zeros(n)
     for j in range(k):
         running = np.maximum(running, area[:, j])
         comp[seen & (comp < 0) & (running >= t_comp)] = j
     for i in np.nonzero(comp >= 0)[0]:
         j = int(comp[i])
+        s1_top = (
+            min(fp[i], max(float(np.median(np.sort(s1[i])[-4:])), float(s1[i, -min(3, k):].max())))
+            if (s1_usable[i] and fp[i] > 0)
+            else 0.0
+        )
         while j > 0:
             if area[i, j - 1] >= t_start[i]:
                 j -= 1
-            elif j >= 2 and area[i, j - 2] >= t_start[i]:
+                continue
+            can_hop2 = j >= 2 and area[i, j - 2] >= t_start[i]
+            if can_hop2:
+                clear_zero = obs[i, j - 1] >= MIN_OBS_SHARE and area[i, j - 1] <= 0.0
+                s1_full_dropout = (
+                    s1_usable[i]
+                    and s1_top >= 0.50 * fp[i]
+                    and s1[i, j - 1] >= 0.95 * s1_top
+                    and s1[i, j - 2] >= 0.95 * s1_top
+                    and area[i, j - 2] >= 0.50 * ref[i]
+                )
+                calm_cloud = (
+                    obs[i, j - 1] < MIN_OBS_SHARE
+                    and s1_usable[i]
+                    and s1_top >= 0.50 * fp[i]
+                    and s1_obs[i, j - 1] >= MIN_OBS_SHARE
+                    and s1[i, j - 1] < 0.10 * s1_top
+                    and s1[i, j - 1] < 0.50 * area[i, j]
+                )
+                if (clear_zero and not s1_full_dropout) or calm_cloud:
+                    can_hop2 = False
+            if can_hop2:
                 j -= 2
-            else:
+                continue
+            jumped = False
+            # F1: step back across consecutive cloudy quarters to an earlier active quarter
+            # unless valid S1 confirms calm open water relative to both plateau and current optical share
+            jj = j - 1
+            while jj >= 0 and obs[i, jj] < MIN_OBS_SHARE and area[i, jj] < t_start[i]:
+                if s1_usable[i] and s1_top >= 0.50 * fp[i] and s1_obs[i, jj] >= MIN_OBS_SHARE:
+                    if s1[i, jj] < 0.10 * s1_top and s1[i, jj] < 0.50 * area[i, j]:
+                        break
+                jj -= 1
+            if 0 <= jj < j - 1 and area[i, jj] >= t_start[i]:
+                j = jj
+                jumped = True
+            # F2: on clean-water sites, step back across S1-supported optical dropouts (or S1 gaps)
+            if not jumped and s1_clean_pre[i] and s1_top >= 0.50 * fp[i]:
+                jj = j - 1
+                while jj >= 0 and area[i, jj] < t_start[i] and (
+                    s1[i, jj] >= 0.30 * s1_top or s1_obs[i, jj] < MIN_OBS_SHARE
+                ):
+                    jj -= 1
+                if 0 <= jj < j - 1 and area[i, jj] >= t_start[i]:
+                    j = jj
+                    jumped = True
+            if not jumped:
                 break
+        # Calm-water cloudy pre-onset S1 step-back
+        if s1_usable[i] and fp[i] > 0 and s1_top >= 0.50 * fp[i] and j > 0:
+            jj = j - 1
+            while jj >= 0 and obs[i, jj] < MIN_OBS_SHARE and s1_obs[i, jj] >= MIN_OBS_SHARE and s1[i, jj] >= 0.15 * s1_top:
+                jj -= 1
+            if jj < j - 1 and jj >= 0:
+                pre_v = s1[i, :jj + 1][s1_obs[i, :jj + 1] >= MIN_OBS_SHARE]
+                pre_med = float(np.median(pre_v / fp[i])) if len(pre_v) else 1.0
+                if pre_med < 0.15 and float(s1[i, jj + 1] / fp[i]) >= pre_med + 0.12:
+                    j = jj + 1
         start[i] = j
 
     # 2b) S1-confirmed completion:
-    #     (i) If S1 is already rock-solid full (>=85% of fp across all of 2017-2018, median >=90%)
-    #         on an S2-confirmed plant, it was already built by 2017Q1 (e.g. cloudy/dark 2016 builds).
-    #     (ii) On clean-water sites, if S1 locks at >=92% of its own full plateau (stays >=90%
-    #          next quarter) while S2 is already operating (>=70% of ref), mark complete then.
+    #     (i) If S1 is already rock-solid full (>=90% in all 2017 quarters, >=80% across 2017-2018,
+    #         overall median >=90%) on an S2-confirmed plant, it was already built by 2017Q1.
+    #     (ii) On open-water sites (global pre-build median <35%, or local 2-3Q pre-build <25%),
+    #          lock completion when S1 reaches >=92% with optical >=70%, or when S1 hits >=95%
+    #          of its full plateau and holds >=92% (allowing missing S1 passes) through bh_i.
+    #     (iii) On moderate pre-S1 ponds (pre-build median 35%-65%, excluding dry-land / tidal-flat
+    #           sites where the immediate clear-sky pre-build quarter >=70%), lock completion when
+    #           S1 rises >=30% above pre-build median, optical >=50% ref, and S1 holds >=95%/92%.
     for i in np.nonzero(comp >= 0)[0]:
         if not s1_usable[i] or fp[i] <= 0 or comp[i] <= start[i]:
             continue
-        if start[i] <= 8 and k >= 8 and float(s1[i, :8].min()) >= 0.85 * fp[i] and float(np.median(s1[i])) >= 0.90 * fp[i]:
+        if (
+            start[i] <= 8
+            and k >= 8
+            and float(s1[i, :4].min()) >= 0.90 * fp[i]
+            and float(s1[i, :8].min()) >= 0.80 * fp[i]
+            and float(np.median(s1[i])) >= 0.90 * fp[i]
+        ):
             start[i] = 0
             comp[i] = 0
             continue
         bs_i, bh_i = int(start[i]), int(comp[i])
-        pre_ok = (bs_i == 0) or (float(np.median(s1[i, :bs_i] / fp[i])) < S1_PRE_WATER_MAX)
-        if not pre_ok:
-            continue
+        pre_s1_v = s1[i, :bs_i][s1_obs[i, :bs_i] >= MIN_OBS_SHARE]
+        pre_med = float(np.median(pre_s1_v / fp[i])) if len(pre_s1_v) else 1.0
+        pre_ok = (bs_i == 0) or (len(pre_s1_v) > 0 and pre_med < S1_COMP_PRE_WATER_MAX)
+        if not pre_ok and bs_i >= 2:
+            win = s1[i, max(0, bs_i - 3):bs_i] / fp[i]
+            obs_win = s1_obs[i, max(0, bs_i - 3):bs_i]
+            if np.all(obs_win >= MIN_OBS_SHARE) and float(np.max(win)) < 0.25:
+                pre_ok = True
         s1_top = min(fp[i], max(float(np.median(np.sort(s1[i])[-4:])), float(s1[i, -min(3, k):].max())))
         if s1_top < 0.50 * fp[i]:
             continue
+        # Relative S1 step-jump lock for moderate pre-S1 ponds (35%-65% shoreline/shallow baseline,
+        # excluding dry-land / tidal-flat sites where the immediate clear-sky pre-build quarter >=70%)
+        step_ok = False
+        if (not pre_ok) and len(pre_s1_v) > 0 and pre_med < 0.65 and ((s1_top / fp[i]) - pre_med >= 0.30):
+            imm_high = (
+                bs_i > 0
+                and obs[i, bs_i - 1] >= MIN_OBS_SHARE
+                and s1_obs[i, bs_i - 1] >= MIN_OBS_SHARE
+                and s1[i, bs_i - 1] >= 0.70 * fp[i]
+            )
+            if not imm_high:
+                step_ok = True
+        if not (pre_ok or step_ok):
+            continue
         for j in range(bs_i, bh_i):
-            next_ok = (j + 1 >= k) or (s1[i, j + 1] >= 0.90 * s1_top)
-            if area[i, j] >= 0.70 * ref[i] and s1[i, j] >= 0.92 * s1_top and next_ok:
-                comp[i] = j
-                break
+            s1_holds = all(
+                (s1[i, m] >= 0.92 * s1_top) or (s1_obs[i, m] < MIN_OBS_SHARE)
+                for m in range(j, bh_i + 1)
+            )
+            if pre_ok:
+                next_ok = (j + 1 >= k) or (s1[i, j + 1] >= 0.90 * s1_top) or (s1_obs[i, j + 1] < MIN_OBS_SHARE)
+                orig = (area[i, j] >= 0.70 * ref[i]) and (s1[i, j] >= 0.92 * s1_top) and next_ok
+                plateau_lock = (s1[i, j] >= 0.95 * s1_top) and s1_holds
+                if orig or plateau_lock:
+                    comp[i] = j
+                    break
+            else:
+                step_lock = (area[i, j] >= 0.50 * ref[i]) and (s1[i, j] >= 0.95 * s1_top) and s1_holds
+                if step_lock:
+                    comp[i] = j
+                    break
 
     # 2c) Flag dual-sensor multi-stage / expanded systems (flat >=4Q S1 plateau <=12% spread,
     #     followed by a clear dual-sensor jump to the final post-completion level)

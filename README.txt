@@ -24,7 +24,7 @@ Folder
 Sources of this update
   OSM extract & tags       8 Dec 2026 (1,533 mapped FPV systems across 74 countries, 9,769 ha)
   Water matching           source/fpv_water_matches.geojson, downloads/fpv_water_bodies.geojson
-  Quarterly timing         FPV_GEE_timing_v3.ipynb (Sentinel-2 + Sentinel-1, 2017 Q1 - 2026 Q4)
+  Quarterly timing         FPV_GEE_timing_v3.ipynb (Refined v4 Sentinel-2 + Sentinel-1 rules, 2017 Q1 - 2026 Q4)
   Nameplate / density      source/fpv_capacity_estimate.csv, source/osm_tags.json
 
 Rebuild from source (from the atlas folder)
@@ -38,16 +38,18 @@ Capacity and DC-equivalent model
   estimate, never both (1,533 systems total; 9,769.36 ha total array footprint):
     recorded    tagged in OpenStreetMap: 521 systems, 9,325.96 MW as reported (344 confirmed DC
                 at 7,435.62 MWp, 8 confirmed AC at 547.81 MWac, 169 DC/AC-unspecified at
-                1,342.54 MW); 9,645.16 MWp total after DC adjustment at 1.25x DC/AC.
+                1,342.54 MW); 9,650.09 MWp total after DC adjustment at 1.25x DC/AC.
     estimated   no OSM tag: 1,012 systems, estimated from footprint area using a model trained
                 only on confirmed-DC plants stratified by region, size class, and Sentinel-2
-                construction start year: 3,003.04 MWp total (vs. 2,909.41 MW in the all-plant
+                construction start year: 2,993.18 MWp total (vs. 2,906.26 MW in the all-plant
                 build-year model and 2,838.24 MW in the legacy snapshot model).
-  Global DC-equivalent total at 1.25x DC/AC: 12,648.20 MWp (12.65 GWp, 90% CI 12.48-12.79 GWp).
-  Quarterly timeline: 40 quarters (2017 Q1: 150.13 MWp DC-eq -> 2026 Q4: 12,648.20 MWp DC-eq).
+  Global DC-equivalent total at 1.25x DC/AC: 12,643.28 MWp (12.64 GWp, 90% CI 12.48-12.78 GWp).
+  Quarterly timeline: 40 quarters (2017 Q1: 152.91 MWp DC-eq -> 2026 Q4: 12,643.28 MWp DC-eq).
   Annual benchmarks (mean of Q4 and next Q1) track SERIS private totals closely
-  (e.g. 2017: 0.61 GWp vs. SERIS 0.79 GWp; 2024: 9.62 GWp vs. SERIS 9.69 GWp).
-  Validated against 67 known start dates (median error 0.0 yr, 95.5% within 1 year).
+  (e.g. 2017: 0.63 GWp vs. SERIS 0.79 GWp; 2024: 9.68 GWp vs. SERIS 9.69 GWp).
+  Validated against 67 OSM start dates (median error 0.0 yr, 95.5% within 1 year) and a
+  46-system blind stratified Sentinel-2 holdout (>=0.5 ha: Start 88.9% exact and 100.0%
+  within +-1Q, MW-MAE 0.09 Q; End 94.4% within +-1Q, MW-MAE 0.52 Q).
   Timing includes a manual relocation override for way_1512086067 (40 MWp, Huainan, China):
   main section completed Jan 2018 on the adjacent west pond and east section in Dec 2018 (2018 Q4),
   before relocation of the west-pond blocks to the mapped east pond in 2024 Q3-Q4.
@@ -86,7 +88,7 @@ Data dictionary (downloads/fpv_systems.csv & filtered browser export)
   region                      Asia, Europe, Middle East, North America, South America, Africa, Oceania
   size_class                  footprint size class (<0.2 ... >=200 ha)
   footprint                   generator polygon | plant outline | floaters
-  build_start, build_quarter  first Sentinel-2/S1 15% onset quarter & 85% completion quarter
+  build_start, build_quarter  Refined v4 Sentinel-2/S1 construction start & completion quarter (85%-92% completion, backward onset walk to 8%-1% with 0.10 ha floor)
   build_quarters, build_year  build duration in quarters & completion year (26 never detected)
   multi_stage_build           True if multi-stage / expanded array detected
   s1_bridged_quarters         number of quarters bridged using Sentinel-1 radar

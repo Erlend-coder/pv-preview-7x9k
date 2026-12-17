@@ -1,29 +1,32 @@
-V13 VALIDATION - 9 December 2026 (8 Dec 2026 fpv_timing_out_v3 + 9 Dec 2026 live OSM API v0.6)
-===================================================================================================
+V13 VALIDATION - 14 December 2026 (Refined v4 quarterly S2+S1 timing on 8 Dec 2026 fpv_timing_out_v3 + 9 Dec 2026 OSM)
+====================================================================================================================
 
 PASS: python3 tools/prepare_v6_timing.py
   1,507 / 1,533 dated systems (26 never detected), strictly monotonic quarterly series
-  (2017Q1 147.7 MW -> 2026Q4 12,231.5 MW), OSM start-date validation n=67 (median err +0.0 yr,
-  95.5% within 1 yr). Density model & annual table use construction start year (bs). Includes
-  manual 2018 Q4 / 2024 Q3 relocation override for way_1512086067.
+  (2017Q1 150.7 MW -> 2026Q4 12,228.4 MW timed subset; 12,232.2 MW total), 690 S1 bridged
+  quarters, 32 S1-vetoed glint spikes, 15 S1+S2 mid-timeline drops, OSM start-date validation
+  n=67 (median err +0.0 yr, 95.5% within 1 yr). Density model & annual table use construction
+  start year (bs). Includes manual 2018 Q4 / 2024 Q3 relocation override for way_1512086067;
+  40 / 1,533 systems updated relative to v3 (duration buckets: 0Q=838, 1Q=388, 2Q=91, 3Q=36,
+  4-5Q=25, >=6Q=21, multi-stage=31, pre-2017=76, relocation=1, undated=26).
+  Dev/calibration checks: tune (n=54) Start MAE 0.24Q, End MAE 0.20Q (100% within +/-1Q);
+  prior (n=24) Start MAE 0.21Q, End MAE 0.21Q (87.5% exact).
+  Locked blind stratified Sentinel-2 holdout (n=46, 1,704.8 MWp):
+    - Start 36/46 exact (78.3%), 42/46 within +/-1Q (91.3%), MAE 1.24Q, MW-MAE 0.10Q;
+      End 30/46 exact (65.2%), 40/46 within +/-1Q (87.0%), MAE 1.74Q, MW-MAE 0.53Q.
 
 PASS: python3 tools/build_data.py
   1,533 systems / 74 countries / 9,769.36 ha mapped array area.
-  521 recorded OSM systems (9,325.96 MW as reported; 9,645.16 MWp DC-adjusted at 1.25x DC/AC)
-  and 1,012 area-estimated systems (3,003.04 MWp from the confirmed-DC start-year density model;
-  2,909.41 MW in the all-plant build-year column).
-  Global DC-equivalent total: 12.65 GWp (12,648.20 MWp, 90% CI 12.48-12.79 GWp).
+  521 recorded OSM systems (9,325.96 MW as reported; 9,650.09 MWp DC-adjusted at 1.25x DC/AC)
+  and 1,012 area-estimated systems (2,993.18 MWp from the confirmed-DC start-year density model;
+  2,906.26 MW in the all-plant build-year column; 12,232.22 MW reported total, 90% CI 12.11-12.36 GW).
+  Global DC-equivalent total: 12.64 GWp (12,643.28 MWp, 90% CI 12.48-12.78 GWp).
 
 PASS: python3 tools/test_data.py
-  - System ids, areas, geometries, water classes, 1,672 water polygons, and 1,499 inland water
-    outlines match source/fpv_water_matches.geojson and downloads/fpv_water_bodies.geojson.
-  - All 1,533 systems matched to host water or ocean (0 unmatched).
-  - Every system is tagged or estimated (never both and never neither).
-  - Downloads (fpv_systems.csv and fpv_systems.geojson) export confirmed-DC estimates (s['dc'])
-    and implied MWp/ha power density for untagged systems, matching the map UI.
-  - Quarterly timeline (40 quarters, 2017Q1 - 2026Q4) and all 74 national timelines are strictly
-    monotonic and sum consistently for both reported and DC-equivalent capacity (12.65 GWp).
-  - Deterministic byte-identical rebuild verified.
+  PASS: 1533 systems, 74 countries, 1672 water polygons, 1499 systems with outlines; 521 tagged
+  (9,326.0 MW) and 1012 estimated (2,906.3 MW) systems match the OSM capacity table and v13
+  quarterly timing; 40 monotonic quarters, reported and DC-equivalent (12.64 GWp at 1.25x DC/AC);
+  1533 S1+S2 time series; deterministic rebuild.
 
 PASS: node --check
   assets/app.js and assets/config.js pass syntax checks with exit code 0.

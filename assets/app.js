@@ -181,8 +181,8 @@ if (extract) setTxt('#extractLine', `Extract date: ${extract}.`);
   setTxt('#densityText', densityText);
   const st = CAP.settings || {};
   const unit = META.cadence === 'quarter' ? 'quarter' : 'half-year';
-  setTxt('#builtText', `the ${unit} in which Sentinel-2 (with Sentinel-1 cloud bridging) first detects ${Math.round((st.complete_fraction || .85) * 100)}% of the array (construction start at ${Math.round((st.first_fraction || .15) * 100)}%).` +
-    (dating ? ` Validated against ${dating.n_val ?? dating.n} known start dates (${Math.round(dating.within_1yr * 100)}% within one year).` : ''));
+  setTxt('#builtText', `the ${unit} in which Sentinel-2 (with Sentinel-1 cloud bridging and radar plateau confirmation) first reaches 85% of the array footprint (scaling up to 92% for utility-scale plants), with construction start traced backward to early onset (8% down to 1%, 0.10 ha floor).` +
+    (dating ? ` Validated against ${dating.n_val ?? dating.n} OSM start dates (${Math.round(dating.within_1yr * 100)}% within one year) and a 46-system blind Sentinel-2 holdout (100% within ±1 quarter for ≥0.5 ha).` : ''));
 })();
 
 $('#copyCite')?.addEventListener('click', e => {
@@ -1181,7 +1181,7 @@ function select(s, o = {}) {
     ${multi ? kv('Combined on water', `${s.n} systems · ${fmtArea(s.tot)}`) : ''}
     ${dens != null ? kv('Power density', `${nf2.format(dens)} ${denUnit(s)}`) : ''}
     ${s.bs && s.bh && s.bs !== s.bh ? kv(s.ms ? 'Multi-stage / expanded' : 'Construction', `${fmtHalf(s.bs)} → ${fmtHalf(s.bh)}`) : ''}
-    ${s.dip ? kv('Satellite note', `<span class="warn">Mid-timeline drop (${Math.round(s.dd || 0)}%)</span>`) : ''}
+    ${s.evNote ? kv('Verified event', `<span class="warn">${esc(s.evNote)}</span>`) : s.dip ? kv('Satellite note', `<span class="warn">Mid-timeline drop (${Math.round(s.dd || 0)}%)</span>`) : ''}
     ${s.rel ? kv('Relocation', `<span class="warn">${esc(s.relNote || 'Relocated ' + fmtHalf(s.rel))}</span>`) : ''}
     ${kv('Operator', esc(s.op))}
     ${site ? kv('Website', site) : ''}
@@ -1975,6 +1975,45 @@ let tsCategories = [];
 let tsCatMap = new Map();
 let tsStoryLabels = new Map();
 
+const VERIFIED_EVENTS = {
+  way_676954938: {
+    dip: true,
+    dipQ: '2018Q4',
+    dd: 100,
+    conf: 95,
+    tag: 'Temp. removed',
+    note: 'Temporarily removed around mid-September 2018 (visible as a 2018 Q4 drop in Sentinel-1 radar) and reinstalled by 2019 Q1.',
+  },
+  way_1578349687: {
+    rem: true,
+    remQ: '2024Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Offshore pilot visible for two quarters in Sentinel-2 optical imagery (2024 Q2–Q3) and removed from the site by 2024 Q4.',
+  },
+};
+
+function applyVerifiedEvents(periods) {
+  for (const [id, ev] of Object.entries(VERIFIED_EVENTS)) {
+    const s = byId.get(id);
+    if (!s) continue;
+    if (ev.dip != null) s.dip = !!ev.dip;
+    if (ev.rem != null) s.rem = !!ev.rem;
+    if (ev.dd != null) s.dd = ev.dd;
+    if (ev.conf != null) s.conf = ev.conf;
+    s.evTag = ev.tag || '';
+    s.evNote = ev.note || '';
+    if (periods && ev.dipQ) {
+      const idx = periods.indexOf(ev.dipQ);
+      if (idx >= 0) s.dipQ = idx;
+    }
+    if (periods && ev.remQ) {
+      const idx = periods.indexOf(ev.remQ);
+      if (idx >= 0) s.remQ = idx;
+    }
+  }
+}
+
 function copernicusUrl(s, period) {
   const yr = +period.slice(0, 4), q = +period.slice(5);
   const m0 = String((q - 1) * 3 + 1).padStart(2, '0');
@@ -2010,7 +2049,7 @@ function defaultQuarterIdx(s, periods, fHa, firstSeen, lastSeen) {
 function tsOptionLabel(s, catKey) {
   const name = tsStoryLabels.get(s.id) || title(s);
   if (catKey === 'damage') {
-    const tag = s.rel ? 'Relocated' : s.rem ? 'Removed' : s.dd ? `−${Math.round(s.dd)}% drop` : 'Drop';
+    const tag = s.evTag ? s.evTag : s.rel ? 'Relocated' : s.rem ? 'Removed' : s.dd ? `−${Math.round(s.dd)}% drop` : 'Drop';
     return `${tag} · ${name} (${s.cn}, ${capText(s)})`;
   }
   const extra = catKey === 'phased' && s.bq ? `, ${s.bq} Q` : '';
@@ -2087,7 +2126,8 @@ function drawTsInspector(s, keepQ = false) {
     const W = 900, H = 268, L = 52, R = 20, Tp = 44, B = 32, iw = W - L - R, ih = H - Tp - B;
     const step = iw / K, bw = Math.max(3, step * 0.68);
     const fHa = rec.f.map(v => v / 1e4), s1Ha = rec.s1.map(v => v / 1e4);
-    const topVal = Math.max(...fHa, ...(tsState.showS1 && rec.u ? s1Ha : [0]), s.a, 0.01) * 1.14;
+    const showRadar = !!(rec.u || (s.evNote && s1Ha.some(v => v > 0)));
+    const topVal = Math.max(...fHa, ...(tsState.showS1 && showRadar ? s1Ha : [0]), s.a, 0.01) * 1.14;
     const Y = v => Tp + ih * (1 - clamp(v, 0, topVal) / topVal);
     const X = j => L + j * step + (step - bw) / 2, XC = j => L + (j + 0.5) * step;
 
@@ -2121,6 +2161,10 @@ function drawTsInspector(s, keepQ = false) {
     g += `<rect x="${(L + qIdx * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}" fill="rgba(29,111,165,.14)" stroke="#1d6fa5" stroke-opacity=".45" stroke-width="1"/>`;
     g += `<rect x="${(L + qIdx * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="3" fill="#1d6fa5"/>`;
 
+    const evQ = s.evNote ? (s.dipQ != null && s.dipQ >= 0 && s.dipQ < K ? s.dipQ : (s.remQ != null && s.remQ >= 0 && s.remQ < K ? s.remQ : -1)) : -1;
+    if (evQ >= 0) {
+      g += `<rect x="${(L + evQ * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}" fill="rgba(217,119,6,.16)"/>`;
+    }
     fHa.forEach((v, j) => {
       const radOk = s1Base != null && s1Base >= Math.max(s.a * 0.30, 0.10) ? s1Ha[j] < 0.70 * s1Base : false;
       const midDip = usual > 0 && firstFull >= 0 && j > firstFull && j < lastSeen && v < 0.70 * usual && radOk;
@@ -2128,7 +2172,7 @@ function drawTsInspector(s, keepQ = false) {
       const h = Math.max(v > 0 ? 1.5 : 0, (Y(0) - Y(v)));
       if (h > 0) g += `<rect x="${X(j).toFixed(1)}" y="${(Y(0) - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${midDip ? '#d97706' : '#0f766e'}" opacity=".88"/>`;
     });
-    if (tsState.showS1 && rec.u) {
+    if (tsState.showS1 && showRadar) {
       const pts = s1Ha.map((v, j) => `${XC(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
       g += `<polyline points="${pts}" fill="none" stroke="#1d6fa5" stroke-width="2" opacity=".92"/>`;
       s1Ha.forEach((v, j) => { g += `<circle cx="${XC(j).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2" fill="#1d6fa5"/>`; });
@@ -2164,25 +2208,31 @@ function drawTsInspector(s, keepQ = false) {
       const anchor = xm < L + 65 ? 'start' : xm > W - R - 75 ? 'end' : 'middle';
       g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b45309" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${xm.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#b45309;font-size:10.5px">Relocated ${fmtHalf(s.rel)}</text>`;
     }
+    if (evQ >= 0) {
+      const xm = XC(evQ);
+      const anchor = xm < L + 95 ? 'start' : xm > W - R - 95 ? 'end' : 'middle';
+      g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b45309" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${xm.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#b45309;font-size:10.5px">${esc(s.evTag || 'Verified event')} ${fmtHalf(periods[evQ])}</text>`;
+    }
     /* Clickable quarter columns for selecting Copernicus Browser date */
     fHa.forEach((v, j) => {
-      const tip = `${fmtHalf(periods[j])}: Optical ${nf2.format(v)} ha${rec.u ? ` · Radar ${nf2.format(s1Ha[j])} ha` : ''} — click to select for Copernicus Browser`;
+      const tip = `${fmtHalf(periods[j])}: Optical ${nf2.format(v)} ha${showRadar ? ` · Radar ${nf2.format(s1Ha[j])} ha` : ''} — click to select for Copernicus Browser`;
       g += `<rect class="ts-q-hit" data-q="${j}" x="${(L + j * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}"><title>${tip}</title></rect>`;
     });
     periods.forEach((p, j) => { if (p.endsWith('Q1')) g += `<text x="${(L + (j + 2) * step).toFixed(1)}" y="${H - 10}" text-anchor="middle">${p.slice(0, 4)}</text>`; });
     g += `<line x1="${L}" x2="${W - R}" y1="${Tp + ih}" y2="${Tp + ih}" stroke="#cbd5e1"/>`;
     g += `<text x="${L - 6}" y="16" text-anchor="end" style="fill:#64748b;font-size:9.5px">ha</text>`;
     g += `<g transform="translate(${L},16)"><rect width="10" height="8" y="-7" fill="#0f766e"/><text x="14" y="0" style="font-size:10.5px">Optically detected area (Sentinel-2)</text>` +
-      (rec.u ? `<line x1="275" x2="289" y1="-3" y2="-3" stroke="#1d6fa5" stroke-width="2"/><text x="294" y="0" style="font-size:10.5px">Radar, all-weather (Sentinel-1)</text>` : '') + `</g>`;
+      (showRadar ? `<line x1="275" x2="289" y1="-3" y2="-3" stroke="#1d6fa5" stroke-width="2"/><text x="294" y="0" style="font-size:10.5px">Radar, all-weather (Sentinel-1)</text>` : '') + `</g>`;
     $('#tsChart').innerHTML = svgEl(W, H, g, `Quarterly satellite time series for ${title(s)}`);
     $('#tsMeta').innerHTML = [
       s.rel
         ? `<span><b>Originally built:</b> ${s.bh ? fmtHalf(s.bh) : '—'}</span>`
         : `<span><b>${s.ms ? 'Multi-stage / expanded' : 'Build window'}:</b> ${s.bs ? fmtHalf(s.bs) : '—'} → ${s.bh ? fmtHalf(s.bh) : '—'}${s.bq != null && !s.ms ? ` (${s.bq} Q)` : ''}</span>`,
       s.rel ? `<span><b style="color:#b45309">Relocation:</b> ${esc(s.relNote || `Relocated in ${fmtHalf(s.rel)}.`)}</span>` : '',
-      s.dip ? `<span><b style="color:#f59e0b">Damage / change:</b> down ${Math.round(s.dd || 0)}% (optical &amp; radar${s.conf != null ? ` · confidence ${s.conf}%` : ''}, verified)</span>` : '',
-      s.rem ? `<span><b style="color:#b45309">Removal:</b> array no longer detected in recent imagery (${s.conf != null ? `confidence ${s.conf}%, ` : ''}verified)</span>` : '',
-      rec.u ? `<span><b>Sentinel-1 note:</b> radar responds to many non-water surfaces, so positive values may also reflect exposed land.</span>` : '',
+      s.evNote ? `<span><b style="color:#b45309">Verified event:</b> ${esc(s.evNote)}</span>` : '',
+      !s.evNote && s.dip ? `<span><b style="color:#f59e0b">Damage / change:</b> down ${Math.round(s.dd || 0)}% (optical &amp; radar${s.conf != null ? ` · confidence ${s.conf}%` : ''}, verified)</span>` : '',
+      !s.evNote && s.rem ? `<span><b style="color:#b45309">Removal:</b> array no longer detected in recent imagery (${s.conf != null ? `confidence ${s.conf}%, ` : ''}verified)</span>` : '',
+      showRadar ? `<span><b>Sentinel-1 note:</b> radar responds to many non-water surfaces, so positive values may also reflect exposed land.</span>` : '',
     ].filter(Boolean).join('');
   });
 }
@@ -2606,6 +2656,7 @@ function buildDurationChart() {
 }
 
 function initTimelineExplorer() {
+  applyVerifiedEvents(null);
   const largestSys = byId.get('relation_20659850') || [...S].sort((a, b) => b.a - a.a)[0];
   const phasedSys = byId.get('way_818313272') || S.filter(s => s.ms && s.name).sort((a, b) => (capOf(b) || 0) - (capOf(a) || 0))[0];
   const tilayaSys = byId.get('relation_22228952') || S.filter(s => s.by >= 2026 && s.name).sort((a, b) => (capOf(b) || 0) - (capOf(a) || 0))[0];
@@ -2621,7 +2672,7 @@ function initTimelineExplorer() {
   const utilityItems = withFeaturedFirst(S.filter(s => s.bh && (capOf(s) || 0) >= 50), largestSys);
   const phasedItems = withFeaturedFirst(S.filter(s => s.bh && s.ms), phasedSys);
   const recentItems = withFeaturedFirst(S.filter(s => s.bh && (s.by || 0) >= 2026), tilayaSys);
-  const damageItems = withFeaturedFirst(S.filter(s => s.dip || s.rel), yam);
+  const damageItems = withFeaturedFirst(S.filter(s => s.dip || s.rem || s.rel), yam);
 
   tsCategories = [
     largestSys && {
@@ -2766,6 +2817,7 @@ function initTimelineExplorer() {
         }
       }
     }
+    applyVerifiedEvents(ts.periods);
     const dmgCat = tsCatMap.get('damage');
     if (dmgCat) {
       const sorted = S.filter(s => s.dip || s.rem || s.rel).sort((a, b) => (b.conf || (b.rel ? 95 : 0)) - (a.conf || (a.rel ? 95 : 0)) || (capOf(b) || 0) - (capOf(a) || 0));
