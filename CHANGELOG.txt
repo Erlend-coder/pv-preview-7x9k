@@ -57,11 +57,23 @@ Dataset, country & host-water expansion (built on v12 UI)
     (0.20 Q MAE), prior (n=24) End 87.5% exact (0.21 Q MAE), blind holdout (n=46, 1,704.8 MWp)
     Start 78.3% exact / MW-MAE 0.10 Q, End 87.0% within ±1Q / MW-MAE 0.53 Q; 15 S1+S2
     mid-timeline drops.
-  - Verified timeline events: added manually verified temporary removal for way_676954938
-    (Hong Kong S.A.R., ~mid-September 2018 / 2018 Q4 drop in Sentinel-1 radar, reinstalled
-    by 2019 Q1) and offshore pilot removal for way_1578349687 (Merganser Pilot, Netherlands,
-    visible in Sentinel-2 2024 Q2–Q3, removed by 2024 Q4) to the Damage & removal explorer
-    and detail card.
+  - Verified timeline events: expanded the Damage & removal explorer and detail card to 45
+    verified events (18 automated dual-sensor >=2Q events plus 27 manually verified events),
+    including the prior three manual additions (way_1512086067 relocation in China,
+    way_676954938 temporary removal in Hong Kong S.A.R. in 2018 Q4, and way_1578349687
+    Merganser Pilot offshore removal in the Netherlands in 2024 Q4), the 19 mid-December
+    additions (way_1578352646, way_1508819401, way_1499735932, way_1101433136 Shintaku Tameike
+    2019 Q4 storm damage, way_1499256356 Magat Dam 2025 Q1, way_1499612406, way_1499612407,
+    way_1499665142, relation_22208270, way_1523953474, way_1499665851, way_1499665686,
+    way_1499650526 within-pond relocations, way_1528826081, way_1516907570 2023 Q4,
+    way_1591320740, way_1015272268, way_1498169255, and way_1509733985 2026 Q2), and
+    5 model/radar-hunter additions (way_1499305024 Chile 2026 Q4, way_1509733984 Poland
+    2026 Q2, way_1585023310 Norway 2025 Q4, way_1583890970 Australia 2019 Q4, and
+    way_1499689483 Panama 2023 Q2), plus event-onset walk-back fixes for multi-quarter
+    drops/step-downs, manual build-date overrides for way_676954938 (2017 Q4) and
+    way_1284392133 (Start 2018 Q3 -> Complete 2022 Q1, multi-stage), two-row collision-free
+    event marker labels, and uniform single-onset event highlighting (with all optical bars
+    kept teal) in the Atlas chart.
   - Host water bodies: 1,533 of 1,533 matched (1,483 lakes/reservoirs, 14 rivers/canals, 2 other
     water, 34 ocean/sea, 0 unmatched — including newly mapped ponds for Western University
     way_1591300827 and Brierly Basin way_1583895018, plus ocean nearshore 28.6 m match for

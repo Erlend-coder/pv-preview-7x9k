@@ -413,6 +413,198 @@ const VERIFIED_EVENTS = {
     evTag: 'Removed',
     evNote: 'Offshore pilot visible for two quarters in Sentinel-2 imagery (2024 Q2–Q3) and removed by 2024 Q4.',
   },
+  way_1578352646: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2025Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Short-lived system in the Netherlands visible in 2025 Q3 and removed by 2025 Q4.',
+  },
+  way_1508819401: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2026Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'System in Spain removed in 2026 Q4 (-89% optical, -97% radar).',
+  },
+  way_1499735932: {
+    evType: 'dip',
+    evQ: PERIODS.indexOf('2024Q4'),
+    evDd: 33,
+    evConf: 90,
+    evTag: 'Damage / partial',
+    evNote: 'Partial damage or loss in Spain during 2024 Q4–2025 Q1 (-33% optical, -28% radar).',
+  },
+  way_1101433136: {
+    evType: 'dip',
+    evQ: PERIODS.indexOf('2019Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Storm damage',
+    evNote: 'Shintaku Tameike (Japan): storm damage in 2019 Q4–2020 Q2 dropped optical fraction to 0% while wreckage kept Sentinel-1 high; rebuilt by 2020 Q3.',
+  },
+  way_1499256356: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2025Q1'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system at Magat Dam (Philippines) removed in 2025 Q1 (2024 Q3–Q4 optical zeros were cloud-masked while Sentinel-1 remained near 100%).',
+  },
+  way_1499612406: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2024Q1'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Part of a five-unit cluster in China removed by 2024 Q1.',
+  },
+  way_1499612407: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2024Q1'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Part of a five-unit cluster in China removed by 2024 Q1.',
+  },
+  way_1499665142: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2024Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Malaysia removed by 2024 Q4.',
+  },
+  relation_22208270: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2023Q1'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in China removed by 2023 Q1.',
+  },
+  way_1523953474: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2022Q3'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Colombia removed by 2022 Q3.',
+  },
+  way_1499665851: {
+    evType: 'rel',
+    evQ: PERIODS.indexOf('2025Q2'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Relocated',
+    evNote: 'Relocated to the edge of the pond in the United Kingdom by 2025 Q2.',
+  },
+  way_1499665686: {
+    evType: 'rel',
+    evQ: PERIODS.indexOf('2024Q2'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Relocated',
+    evNote: 'Relocated to the edge of the pond in the United Kingdom by 2024 Q2.',
+  },
+  way_1499650526: {
+    evType: 'rel',
+    evQ: PERIODS.indexOf('2025Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Relocated',
+    evNote: 'Relocated within the pond in Chile by 2025 Q4.',
+  },
+  way_1528826081: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2025Q3'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Thailand removed by 2025 Q3.',
+  },
+  way_1516907570: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2023Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in the United Arab Emirates removed in 2023 Q4 (confirmed by Sentinel-1 radar drop to 0%).',
+  },
+  way_1591320740: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2024Q3'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Jamaica removed by 2024 Q3.',
+  },
+  way_1015272268: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2023Q2'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in the Netherlands removed by 2023 Q2.',
+  },
+  way_1498169255: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2023Q1'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Russia removed by 2023 Q1.',
+  },
+  way_1509733985: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2026Q2'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Poland removed by 2026 Q2.',
+  },
+  way_1499305024: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2026Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Chile removed by 2026 Q4 (optical and Sentinel-1 radar both dropped to 0%).',
+  },
+  way_1509733984: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2026Q2'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Poland (paired with way_1509733985) removed in 2026 Q2.',
+  },
+  way_1585023310: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2025Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Short-lived system in Norway active in 2025 Q2–Q3 and removed by 2025 Q4 (optical and Sentinel-1 dropped to 0%).',
+  },
+  way_1583890970: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2019Q4'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Australia removed in 2019 Q4 (Sentinel-1 radar dropped from 100% to 0%).',
+  },
+  way_1499689483: {
+    evType: 'rem',
+    evQ: PERIODS.indexOf('2023Q2'),
+    evDd: 100,
+    evConf: 95,
+    evTag: 'Removed',
+    evNote: 'Small system in Panama removed in 2023 Q2 (Sentinel-1 radar dropped from 100% to 0%).',
+  },
 };
 
 function medianArr(arr) {
@@ -479,11 +671,13 @@ function detectEvents() {
                   let dur = 1;
                   for (const d of [-1, 1]) { let k = minJ + d; while (dipJs.includes(k)) { dur++; k += d; } }
                   if (dur >= 2 && optD >= 0.50 && !(Math.min(optD, radD) < 0.45 && stab < 0.55)) {
+                    let startJ = minJ;
+                    while (dipJs.includes(startJ - 1) && (1 - f[startJ - 1] / usual) >= 0.60 * optD && (1 - s1[startJ - 1] / s1Base) >= 0.60 * radD) startJ--;
                     const agree = 1 - Math.abs(optD - radD);
-                    r.evType = 'dip'; r.evQ = minJ; r.evDd = Math.round(optD * 100);
+                    r.evType = 'dip'; r.evQ = startJ; r.evDd = Math.round(optD * 100);
                     r.evConf = Math.round(100 * (0.38 * Math.min(optD, radD) + 0.22 * agree + 0.20 * stab + 0.10 * Math.min(1, dur / 3) + 0.10 * sizeS));
                     r.evTag = `Damage / −${r.evDd}% drop`;
-                    r.evNote = `Mid-timeline optical & radar drop (${r.evDd}% at ${PERIODS[minJ]}, confidence ${r.evConf}%)`;
+                    r.evNote = `Mid-timeline optical & radar drop (${r.evDd}% at ${PERIODS[startJ]}, confidence ${r.evConf}%)`;
                   }
                 }
               }
@@ -509,10 +703,13 @@ function detectEvents() {
                   if (!best || sc > best.sc) best = { sc, t, optD, radD, preStab, dur: postF.length };
                 }
                 if (best) {
-                  r.evType = 'dip'; r.evQ = best.t; r.evDd = Math.round(best.optD * 100);
+                  let startT = best.t;
+                  const pfMed0 = medianArr(f.slice(firstFull, best.t)), psMed0 = medianArr(s1.slice(firstFull, best.t));
+                  while (startT > firstFull + 1 && f[startT - 1] <= 0.85 * pfMed0 && s1[startT - 1] <= 0.85 * psMed0) startT--;
+                  r.evType = 'dip'; r.evQ = startT; r.evDd = Math.round(best.optD * 100);
                   r.evConf = Math.round(100 * (0.35 * Math.min(best.optD, best.radD) + 0.15 * Math.max(best.optD, best.radD) + 0.25 * best.preStab + 0.15 * Math.min(1, best.dur / 4) + 0.10 * sizeS));
                   r.evTag = `Step-down −${r.evDd}%`;
-                  r.evNote = `Sustained partial step-down from ${PERIODS[best.t]} (−${r.evDd}%, confidence ${r.evConf}%)`;
+                  r.evNote = `Sustained partial step-down from ${PERIODS[startT]} (−${r.evDd}%, confidence ${r.evConf}%)`;
                 }
               }
             }

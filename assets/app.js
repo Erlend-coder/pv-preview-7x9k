@@ -1991,6 +1991,176 @@ const VERIFIED_EVENTS = {
     tag: 'Removed',
     note: 'Offshore pilot visible for two quarters in Sentinel-2 optical imagery (2024 Q2–Q3) and removed from the site by 2024 Q4.',
   },
+  way_1578352646: {
+    rem: true,
+    remQ: '2025Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Short-lived system in the Netherlands visible in 2025 Q3 and removed by 2025 Q4.',
+  },
+  way_1508819401: {
+    rem: true,
+    remQ: '2026Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'System in Spain removed in 2026 Q4 (-89% optical, -97% radar).',
+  },
+  way_1499735932: {
+    dip: true,
+    dipQ: '2024Q4',
+    dd: 33,
+    conf: 90,
+    tag: 'Damage / partial',
+    note: 'Partial damage or loss in Spain during 2024 Q4–2025 Q1 (-33% optical, -28% radar).',
+  },
+  way_1101433136: {
+    dip: true,
+    dipQ: '2019Q4',
+    dd: 100,
+    conf: 95,
+    tag: 'Storm damage',
+    note: 'Shintaku Tameike (Japan): storm damage in 2019 Q4–2020 Q2 dropped optical fraction to 0% while wreckage kept Sentinel-1 backscatter high; rebuilt by 2020 Q3.',
+  },
+  way_1499256356: {
+    rem: true,
+    remQ: '2025Q1',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system at Magat Dam (Philippines) removed in 2025 Q1 (2024 Q3–Q4 optical zeros were cloud-masked while Sentinel-1 remained near 100%).',
+  },
+  way_1499612406: {
+    rem: true,
+    remQ: '2024Q1',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Part of a five-unit cluster in China removed by 2024 Q1.',
+  },
+  way_1499612407: {
+    rem: true,
+    remQ: '2024Q1',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Part of a five-unit cluster in China removed by 2024 Q1.',
+  },
+  way_1499665142: {
+    rem: true,
+    remQ: '2024Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Malaysia removed by 2024 Q4.',
+  },
+  relation_22208270: {
+    rem: true,
+    remQ: '2023Q1',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in China removed by 2023 Q1.',
+  },
+  way_1523953474: {
+    rem: true,
+    remQ: '2022Q3',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Colombia removed by 2022 Q3.',
+  },
+  way_1499665851: {
+    rem: true,
+    remQ: '2025Q2',
+    conf: 95,
+    tag: 'Relocated',
+    note: 'Relocated to the edge of the pond in the United Kingdom by 2025 Q2.',
+  },
+  way_1499665686: {
+    rem: true,
+    remQ: '2024Q2',
+    conf: 95,
+    tag: 'Relocated',
+    note: 'Relocated to the edge of the pond in the United Kingdom by 2024 Q2.',
+  },
+  way_1499650526: {
+    rem: true,
+    remQ: '2025Q4',
+    conf: 95,
+    tag: 'Relocated',
+    note: 'Relocated within the pond in Chile by 2025 Q4.',
+  },
+  way_1528826081: {
+    rem: true,
+    remQ: '2025Q3',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Thailand removed by 2025 Q3.',
+  },
+  way_1516907570: {
+    rem: true,
+    remQ: '2023Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in the United Arab Emirates removed in 2023 Q4 (confirmed by Sentinel-1 radar drop to 0%).',
+  },
+  way_1591320740: {
+    rem: true,
+    remQ: '2024Q3',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Jamaica removed by 2024 Q3.',
+  },
+  way_1015272268: {
+    rem: true,
+    remQ: '2023Q2',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in the Netherlands removed by 2023 Q2.',
+  },
+  way_1498169255: {
+    rem: true,
+    remQ: '2023Q1',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Russia removed by 2023 Q1.',
+  },
+  way_1509733985: {
+    rem: true,
+    remQ: '2026Q2',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Poland removed by 2026 Q2.',
+  },
+  way_1499305024: {
+    rem: true,
+    remQ: '2026Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Chile removed by 2026 Q4 (optical and Sentinel-1 radar both dropped to 0%).',
+  },
+  way_1509733984: {
+    rem: true,
+    remQ: '2026Q2',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Poland (paired with way_1509733985) removed in 2026 Q2.',
+  },
+  way_1585023310: {
+    rem: true,
+    remQ: '2025Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Short-lived system in Norway active in 2025 Q2–Q3 and removed by 2025 Q4 (optical and Sentinel-1 dropped to 0%).',
+  },
+  way_1583890970: {
+    rem: true,
+    remQ: '2019Q4',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Australia removed in 2019 Q4 (Sentinel-1 radar dropped from 100% to 0%).',
+  },
+  way_1499689483: {
+    rem: true,
+    remQ: '2023Q2',
+    conf: 95,
+    tag: 'Removed',
+    note: 'Small system in Panama removed in 2023 Q2 (Sentinel-1 radar dropped from 100% to 0%).',
+  },
 };
 
 function applyVerifiedEvents(periods) {
@@ -2010,6 +2180,7 @@ function applyVerifiedEvents(periods) {
     if (periods && ev.remQ) {
       const idx = periods.indexOf(ev.remQ);
       if (idx >= 0) s.remQ = idx;
+      if (!ev.dip) { s.dip = false; s.dipQ = null; }
     }
   }
 }
@@ -2123,7 +2294,7 @@ function drawTsInspector(s, keepQ = false) {
     const rec = ts && ts.byId && ts.byId[s.id];
     if (!rec) { $('#tsChart').innerHTML = '<p class="cap">No quarterly time series stored for this system.</p>'; return; }
     const periods = ts.periods, K = periods.length;
-    const W = 900, H = 268, L = 52, R = 20, Tp = 44, B = 32, iw = W - L - R, ih = H - Tp - B;
+    const W = 900, H = 278, L = 52, R = 20, Tp = 54, B = 32, iw = W - L - R, ih = H - Tp - B;
     const step = iw / K, bw = Math.max(3, step * 0.68);
     const fHa = rec.f.map(v => v / 1e4), s1Ha = rec.s1.map(v => v / 1e4);
     const showRadar = !!(rec.u || (s.evNote && s1Ha.some(v => v > 0)));
@@ -2161,16 +2332,17 @@ function drawTsInspector(s, keepQ = false) {
     g += `<rect x="${(L + qIdx * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}" fill="rgba(29,111,165,.14)" stroke="#1d6fa5" stroke-opacity=".45" stroke-width="1"/>`;
     g += `<rect x="${(L + qIdx * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="3" fill="#1d6fa5"/>`;
 
-    const evQ = s.evNote ? (s.dipQ != null && s.dipQ >= 0 && s.dipQ < K ? s.dipQ : (s.remQ != null && s.remQ >= 0 && s.remQ < K ? s.remQ : -1)) : -1;
-    if (evQ >= 0) {
-      g += `<rect x="${(L + evQ * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}" fill="rgba(217,119,6,.16)"/>`;
+    const evQ = s.dip && s.dipQ != null && s.dipQ >= 0 && s.dipQ < K
+      ? s.dipQ
+      : (s.rem && s.remQ != null && s.remQ >= 0 && s.remQ < K ? s.remQ : -1);
+    const idxRel = s.rel ? periods.indexOf(s.rel) : -1;
+    const hlQ = evQ >= 0 ? evQ : idxRel;
+    if (hlQ >= 0) {
+      g += `<rect x="${(L + hlQ * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}" fill="rgba(217,119,6,.16)"/>`;
     }
     fHa.forEach((v, j) => {
-      const radOk = s1Base != null && s1Base >= Math.max(s.a * 0.30, 0.10) ? s1Ha[j] < 0.70 * s1Base : false;
-      const midDip = usual > 0 && firstFull >= 0 && j > firstFull && j < lastSeen && v < 0.70 * usual && radOk;
-      if (midDip) g += `<rect x="${(L + j * step).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${ih}" fill="rgba(217,119,6,.12)"/>`;
       const h = Math.max(v > 0 ? 1.5 : 0, (Y(0) - Y(v)));
-      if (h > 0) g += `<rect x="${X(j).toFixed(1)}" y="${(Y(0) - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${midDip ? '#d97706' : '#0f766e'}" opacity=".88"/>`;
+      if (h > 0) g += `<rect x="${X(j).toFixed(1)}" y="${(Y(0) - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#0f766e" opacity=".88"/>`;
     });
     if (tsState.showS1 && showRadar) {
       const pts = s1Ha.map((v, j) => `${XC(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
@@ -2181,37 +2353,49 @@ function drawTsInspector(s, keepQ = false) {
       const yFp = Y(s.a);
       g += `<line x1="${L}" x2="${W - R}" y1="${yFp.toFixed(1)}" y2="${yFp.toFixed(1)}" stroke="#475569" stroke-dasharray="5 4" stroke-width="1.2" opacity=".7"/><text x="${W - R}" y="${(yFp - 5).toFixed(1)}" text-anchor="end" style="fill:#475569">mapped footprint ${fmtArea(s.a)}</text>`;
     }
+    const markers = [];
     const idxStart = s.bs ? periods.indexOf(s.bs) : -1;
     const idxEnd = s.bh ? periods.indexOf(s.bh) : -1;
     if (idxStart >= 0 && idxStart === idxEnd) {
-      const xm = XC(idxEnd);
-      const anchor = xm < L + 60 ? 'start' : xm > W - R - 60 ? 'end' : 'middle';
-      g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#1d6fa5" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${xm.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#1d6fa5;font-size:10.5px">Built ${fmtHalf(s.bh)}</text>`;
+      markers.push({ x: XC(idxEnd), col: '#1d6fa5', text: `Built ${fmtHalf(s.bh)}` });
     } else {
-      const close = idxStart >= 0 && idxEnd >= 0 && Math.abs(idxEnd - idxStart) <= 6;
-      if (idxStart >= 0) {
-        const xm = XC(idxStart);
-        const anchor = close ? 'end' : xm < L + 55 ? 'start' : 'middle';
-        const tx = close ? xm - 5 : xm;
-        g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b45309" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${tx.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#b45309;font-size:10.5px">Start ${fmtHalf(s.bs)}</text>`;
-      }
-      if (idxEnd >= 0) {
-        const xm = XC(idxEnd);
-        const anchor = close ? 'start' : xm > W - R - 65 ? 'end' : 'middle';
-        const tx = close ? xm + 5 : xm;
-        g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#1d6fa5" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${tx.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#1d6fa5;font-size:10.5px">Complete ${fmtHalf(s.bh)}</text>`;
-      }
+      if (idxStart >= 0) markers.push({ x: XC(idxStart), col: '#b45309', text: `Start ${fmtHalf(s.bs)}` });
+      if (idxEnd >= 0) markers.push({ x: XC(idxEnd), col: '#1d6fa5', text: `Complete ${fmtHalf(s.bh)}` });
     }
-    const idxRel = s.rel ? periods.indexOf(s.rel) : -1;
-    if (idxRel >= 0) {
-      const xm = XC(idxRel);
-      const anchor = xm < L + 65 ? 'start' : xm > W - R - 75 ? 'end' : 'middle';
-      g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b45309" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${xm.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#b45309;font-size:10.5px">Relocated ${fmtHalf(s.rel)}</text>`;
+    if (idxRel >= 0) markers.push({ x: XC(idxRel), col: '#b45309', text: `Relocated ${fmtHalf(s.rel)}` });
+    if (evQ >= 0 && evQ !== idxRel) {
+      const evLbl = s.evTag ? s.evTag : s.rem ? 'Removed' : (s.dd ? `Damage −${Math.round(s.dd)}%` : 'Damage');
+      markers.push({ x: XC(evQ), col: '#b45309', text: `${evLbl} ${fmtHalf(periods[evQ])}` });
     }
-    if (evQ >= 0) {
-      const xm = XC(evQ);
-      const anchor = xm < L + 95 ? 'start' : xm > W - R - 95 ? 'end' : 'middle';
-      g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b45309" stroke-dasharray="3 3" stroke-width="1.4"/><text x="${xm.toFixed(1)}" y="34" text-anchor="${anchor}" style="fill:#b45309;font-size:10.5px">${esc(s.evTag || 'Verified event')} ${fmtHalf(periods[evQ])}</text>`;
+    for (const m of markers) {
+      g += `<line x1="${m.x.toFixed(1)}" x2="${m.x.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="${m.col}" stroke-dasharray="3 3" stroke-width="1.4"/>`;
+    }
+    const rowYs = [46, 32], rowBoxes = [[], []], pad = 8;
+    const fitsRow = (r, x0, x1) => rowBoxes[r].every(([a, b]) => x1 + pad <= a || x0 >= b + pad);
+    markers.sort((a, b) => a.x - b.x);
+    for (const m of markers) {
+      const estW = m.text.length * 6.5 + 6;
+      const prefX = clamp(m.x - estW / 2, L, W - R - estW);
+      let placed = null;
+      for (const r of [0, 1]) {
+        if (fitsRow(r, prefX, prefX + estW)) { placed = { r, x0: prefX }; break; }
+      }
+      if (!placed) {
+        for (const r of [1, 0]) {
+          let bestX = null, bestDist = Infinity;
+          const cands = [L, ...rowBoxes[r].map(([, b]) => b + pad), ...rowBoxes[r].map(([a]) => a - estW - pad)];
+          for (const cx of cands) {
+            const tx = clamp(cx, L, W - R - estW);
+            if (fitsRow(r, tx, tx + estW) && Math.abs(tx - prefX) < bestDist) {
+              bestDist = Math.abs(tx - prefX); bestX = tx;
+            }
+          }
+          if (bestX != null) { placed = { r, x0: bestX }; break; }
+        }
+      }
+      if (!placed) placed = { r: 1, x0: prefX };
+      rowBoxes[placed.r].push([placed.x0, placed.x0 + estW]);
+      g += `<text x="${placed.x0.toFixed(1)}" y="${rowYs[placed.r]}" text-anchor="start" style="fill:${m.col};font-size:10.5px">${esc(m.text)}</text>`;
     }
     /* Clickable quarter columns for selecting Copernicus Browser date */
     fHa.forEach((v, j) => {
@@ -2220,8 +2404,8 @@ function drawTsInspector(s, keepQ = false) {
     });
     periods.forEach((p, j) => { if (p.endsWith('Q1')) g += `<text x="${(L + (j + 2) * step).toFixed(1)}" y="${H - 10}" text-anchor="middle">${p.slice(0, 4)}</text>`; });
     g += `<line x1="${L}" x2="${W - R}" y1="${Tp + ih}" y2="${Tp + ih}" stroke="#cbd5e1"/>`;
-    g += `<text x="${L - 6}" y="16" text-anchor="end" style="fill:#64748b;font-size:9.5px">ha</text>`;
-    g += `<g transform="translate(${L},16)"><rect width="10" height="8" y="-7" fill="#0f766e"/><text x="14" y="0" style="font-size:10.5px">Optically detected area (Sentinel-2)</text>` +
+    g += `<text x="${L - 6}" y="14" text-anchor="end" style="fill:#64748b;font-size:9.5px">ha</text>`;
+    g += `<g transform="translate(${L},14)"><rect width="10" height="8" y="-7" fill="#0f766e"/><text x="14" y="0" style="font-size:10.5px">Optically detected area (Sentinel-2)</text>` +
       (showRadar ? `<line x1="275" x2="289" y1="-3" y2="-3" stroke="#1d6fa5" stroke-width="2"/><text x="294" y="0" style="font-size:10.5px">Radar, all-weather (Sentinel-1)</text>` : '') + `</g>`;
     $('#tsChart').innerHTML = svgEl(W, H, g, `Quarterly satellite time series for ${title(s)}`);
     $('#tsMeta').innerHTML = [
@@ -2779,9 +2963,11 @@ function initTimelineExplorer() {
           let dur = 1;
           for (const d of [-1, 1]) { let k = minJ + d; while (dipJs.includes(k)) { dur++; k += d; } }
           if (dur >= 2 && optD >= 0.50 && !(Math.min(optD, radD) < 0.45 && stab < 0.55)) {
+            let startJ = minJ;
+            while (dipJs.includes(startJ - 1) && (1 - f[startJ - 1] / usual) >= 0.60 * optD && (1 - s1[startJ - 1] / s1Base) >= 0.60 * radD) startJ--;
             const agree = 1 - Math.abs(optD - radD);
             s.dip = true;
-            s.dipQ = minJ;
+            s.dipQ = startJ;
             s.dd = Math.round(optD * 100);
             s.conf = Math.round(100 * (0.38 * Math.min(optD, radD) + 0.22 * agree + 0.20 * stab + 0.10 * Math.min(1, dur / 3) + 0.10 * sizeS));
           }
@@ -2810,8 +2996,11 @@ function initTimelineExplorer() {
           if (!best || score > best.score) best = { score, t, optD, radD, preStab, dur: postF.length };
         }
         if (best) {
+          let startT = best.t;
+          const pfMed0 = median(f.slice(firstFull, best.t)), psMed0 = median(s1.slice(firstFull, best.t));
+          while (startT > firstFull + 1 && f[startT - 1] <= 0.85 * pfMed0 && s1[startT - 1] <= 0.85 * psMed0) startT--;
           s.dip = true;
-          s.dipQ = best.t;
+          s.dipQ = startT;
           s.dd = Math.round(best.optD * 100);
           s.conf = Math.round(100 * (0.35 * Math.min(best.optD, best.radD) + 0.15 * Math.max(best.optD, best.radD) + 0.25 * best.preStab + 0.15 * Math.min(1, best.dur / 4) + 0.10 * sizeS));
         }
